@@ -1,7 +1,7 @@
 {
-  "synced_at": "2026-11-18 17:38:35",
+  "synced_at": "2026-11-22 11:52:22",
   "skills_count": 11,
-  "total_bytes": 1721468,
+  "total_bytes": 1724480,
   "skills": [
     {
       "dir": "c-drive-cleaner",
@@ -63,8 +63,8 @@
       "dir": "reverse-engineer-anything",
       "source": "local",
       "files": 11,
-      "bytes": 286652,
-      "sha256_of_manifest": "4e918fc38d0e293c"
+      "bytes": 289664,
+      "sha256_of_manifest": "8c4534a799b10c93"
     },
     {
       "dir": "tuniu-cli",
