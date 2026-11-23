@@ -1,7 +1,9 @@
 # cleanup-policy.json 字段说明
 
-> 唯一策略源：`C:\Users\Administrator\.workbuddy\cleanup-policy.json`（当前版本 3，updatedAt 2026-11-09）。
+> 唯一策略源：`C:\Users\Administrator\.workbuddy\cleanup-policy.json`。
 > **改这里等于改行为，不用改技能或脚本。期限数字一律从策略读，绝不写死在代码里。**
+> v9.5 起本文件的表格是人工速查，真值以策略为准；改完策略或文档跑
+> `python scripts/policy_check.py` 做漂移检测（发现失效字段/旧版本即报错）。
 
 ## 一、开关字段（真开关，代码必须读）
 
@@ -12,7 +14,7 @@
 | `spaceQuarantine.enabled` | `true` | 第四类（已删空间）总开关；false 整节跳过 |
 | `retention.guards.noAutoEmptyRecycleBin` | `true` | 禁止自动清空回收站（红线，保持 true） |
 | `spaceQuarantine.noDirectDelete` | `true` | 已删空间只移不删（红线，保持 true） |
-| `spaceQuarantine.noDbWrite` | `true` | 不改数据库（红线，保持 true） |
+| `spaceQuarantine.dbSync.enabled` | `true` | v9.4 起授权：空间移入隔离区后同步删 `workspaces` 表行（3a）。`noDbWrite` 字段已移除，不再是红线。 |
 
 ## 二、期限字段（数字，读出来算到期）
 
@@ -36,7 +38,7 @@
 | `retention.classes[].root` / `.roots` | `workspace\sessions`、`backups`、5 类索引 | 只有这些具名路径可自动清 |
 | `retention.classes.sessionRollback.scope` | modify_backup / snapfile / .modify_backup_meta | 会话下**只有这三个子目录**可删 |
 | `retention.exclusions` | `[]` | 永久保留白名单（sid 前 8 位）；口令「保留回滚」写入这里 |
-| `spaceQuarantine.candidateRule.maxDirMB` | `1` | 空间候选体积上限 1 MB |
+| `spaceQuarantine.candidateRule.requireDeadSessionsMin` | `1` | v9.4 起：至少 1 条软删会话才证明用户已删。`maxDirMB` 体积上限已移除，带文件空间照样入选。 |
 | `spaceQuarantine.candidateRule.excludeDirNames` | `[".trash-quarantine"]` | 目录名黑名单 |
 | `spaceQuarantine.quarantineRoot` | `E://WorkBuddy//.trash-quarantine` | 已删空间固定移到 E 盘隔离根（同盘） |
 | `neverTouch` | binaries / plugins / workbuddy.db 等 16 项 | 红线清单，一个字节不许动 |
@@ -66,4 +68,4 @@
 
 `$WB\cleanup-state.json` 记录上次运行结果：`lastRunAt` / `lastStatus` / `lastFreedMB` / `lastReleasedMB` / `lastRetentionMB` / `lastSpaceQuarantineMB` / `lastSpaceMap` / `quarantine.batches` / `retention.nextDue` / `spaceQuarantine.nextDue` / `history`（保留 26 条）。
 
-注意：`cleanup-state.json` 的 `note` 仍写着 v9「目录级删除必须由用户口令发起」，**已过时**——v9.2 起回滚备份改为到期自动清、v9.3 起已删空间按方案 C 自动移隔离区。判断权限以 `cleanup-policy.json` 的开关为准，不要被这个 note 误导。
+注意：`cleanup-state.json` 的 `note` 只是上次运行的说明文本，不是开关。判断权限一律以 `cleanup-policy.json` 的开关字段为准，不要被 state 里的说明文字误导。

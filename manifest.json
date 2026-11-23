@@ -1,7 +1,7 @@
 {
-  "synced_at": "2026-11-22 11:52:22",
-  "skills_count": 11,
-  "total_bytes": 1724480,
+  "synced_at": "2026-11-23 10:00:20",
+  "skills_count": 10,
+  "total_bytes": 1452139,
   "skills": [
     {
       "dir": "c-drive-cleaner",
@@ -60,13 +60,6 @@
       "sha256_of_manifest": "516b3b55a0070395"
     },
     {
-      "dir": "reverse-engineer-anything",
-      "source": "local",
-      "files": 11,
-      "bytes": 289664,
-      "sha256_of_manifest": "8c4534a799b10c93"
-    },
-    {
       "dir": "tuniu-cli",
       "source": "local",
       "files": 11,
@@ -76,9 +69,9 @@
     {
       "dir": "workbuddy-cleanup",
       "source": "local",
-      "files": 10,
-      "bytes": 185184,
-      "sha256_of_manifest": "187532f5ec006681"
+      "files": 11,
+      "bytes": 202507,
+      "sha256_of_manifest": "f92c355a6d78e99d"
     }
   ]
 }

@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""v9.3 分阶段续跑 finish.py
+"""v9.5 分阶段续跑 finish.py
 
 背景：resume.py 用「一个全局预算」，隔离区释放阶段耗光预算后会把
 retention / spaces 两个阶段一并跳过，导致连续多轮卡在 release。
@@ -10,8 +10,10 @@ retention / spaces 两个阶段一并跳过，导致连续多轮卡在 release�
   ok        -> 路径断言 + 逐文件 rm_file + exists 复核。
 所以中断后重跑不会重复删、也不会漏删；最后一轮的 statuses 即全量最终视图。
 
-用法：python finish.py release|retention|spaces|finalize
+用法：python finish.py cache|release|retention|spaces|finalize
 环境：WBV93_BUDGET 单轮秒数（默认 480，前台 600s 超时留余量）
+      WB_CLEAN_DRYRUN=1 时 cache 阶段只复核不删（首轮零删除）
+v9.5：补齐第一类自动动作 cache 阶段，result.json 由 do_cache 产出。
 """
 import os, json, time, sys, shutil, re, datetime, collections, sqlite3
 
@@ -171,6 +173,68 @@ def merge(ph, r):
 def all_processed(r):
     return (r["stat"].get("not_processed", 0) == 0 and r["failed_final"] == 0
             and not r["interrupted"] and not r["hit"])
+
+
+# ===================== 2 缓存白名单（v9.5 补齐：第一类自动动作） =====================
+def do_cache():
+    """v9.5 新增。第一类自动动作：按冻结清单 plan-<ts>.json 清白名单缓存。
+    只按冻结清单操作，绝不重新枚举目录；逐条 cache_assert + verify_item +
+    rm_file；复用 run_items 保证单线程、独立预算、幂等、失败重试。
+    产出 phase_cache.json 与 result.json（供 finalize 读取 by_rule / disk_before）。
+    WB_CLEAN_DRYRUN=1 时只复核不删（首轮零删除），不标 complete。"""
+    plan = load(S["plan_paths"]["cache"])
+    ph = get("cache")
+    if ph["complete"]:
+        print("CACHE complete (skip)", flush=True)
+        return
+    dry = os.environ.get("WB_CLEAN_DRYRUN", "0") == "1"
+    if "disk_before" not in ph:
+        ph["disk_before"] = X.disk_snapshot()
+    work = [(it, X.cache_assert(it)) for it in plan]
+    if dry:
+        counts = {"ok": 0, "not_found": 0, "changed": 0, "refused": 0}
+        for it, ok in work:
+            counts["refused" if not ok else X.verify_item(it)] += 1
+        ph.update({"dryrun": True, "planned": len(plan),
+                   "would_delete": counts["ok"], "verify": counts,
+                   "remain": sum(1 for it in plan if os.path.lexists(it["path"])),
+                   "complete": False})
+        put("cache", ph)
+        print("CACHE dryrun planned=%d would_delete=%d refused=%d changed=%d "
+              "notfound=%d remain=%d" % (len(plan), counts["ok"], counts["refused"],
+                                          counts["changed"], counts["not_found"],
+                                          ph["remain"]), flush=True)
+        return
+    r = run_items(work)
+    merge(ph, r)
+    by_rule = {}
+    for (it, _), st in zip(work, r["statuses"]):
+        d = by_rule.setdefault(it.get("rule", "unknown"),
+                               {"planned": 0, "planned_bytes": 0, "deleted": 0,
+                                "deleted_bytes": 0, "not_found": 0, "changed": 0,
+                                "refused": 0, "failed": 0, "not_processed": 0})
+        d["planned"] += 1
+        d["planned_bytes"] += it["size"]
+        key = "deleted" if st in ("deleted", "deleted_retry") else st
+        if key in d:
+            d[key] += 1
+            if key == "deleted":
+                d["deleted_bytes"] += it["size"]
+    ph["by_rule"] = by_rule
+    ph["complete"] = all_processed(r)
+    ph["disk_after"] = X.disk_snapshot()
+    ph["remain"] = sum(1 for it in plan if os.path.lexists(it["path"]))
+    put("cache", ph)
+    # result.json：finalize 依赖 disk_before 与 cache.by_rule
+    dump(os.path.join(TMP, "result.json"), {
+        "note": "v9.5：result.json 由 do_cache 产出（不再依赖被禁用的 execute.py）",
+        "disk_before": ph["disk_before"], "disk_after": ph["disk_after"],
+        "cache": {"by_rule": by_rule, "deleted_files": r["deleted"],
+                  "deleted_bytes": r["deleted_bytes"], "planned": len(plan)}})
+    print("CACHE complete=%s planned=%d deleted=%d bytes=%.2fMB remain=%d "
+          "failed=%d dur=%.1fs" % (ph["complete"], len(plan), r["deleted"],
+                                   r["deleted_bytes"] / MB, ph["remain"],
+                                   r["failed_final"], r["dur"]), flush=True)
 
 
 # ===================== 2.5 隔离区到期释放 =====================
@@ -478,7 +542,7 @@ def do_spaces():
     if ok_items:
         man = {"batch": "%s-%s" % (day, S["ts"].split("-")[1]),
                "createdAt": int(time.time() * 1000),
-               "reason": "v9.4 方案 C：已删除空间隔离（含文件，同步删DB行）",
+               "reason": "v9.5 方案 C：已删除空间隔离（含文件，同步删DB行）",
                "ttlDays": ttl, "items": ok_items}
         with open(mp, "w", encoding="utf-8") as f:
             json.dump(man, f, ensure_ascii=False, indent=1)
@@ -593,20 +657,33 @@ def do_finalize():
                "after": sha}
 
     # V5 活空间 MEMORY.md 字符数与 mtime
+    #   v9.5：基线里 chars=0 且 mtime=0 的条目表示"本来就没有 MEMORY.md"，
+    #   属不适用 → SKIPPED，不参与判定（原来记 missing 直接判 ✗）。
     v5 = []
     for m in base["memory_spaces"]:
         p = os.path.join(EW, m["dir"], ".workbuddy", "memory", "MEMORY.md")
+        baseline_absent = (m.get("chars", 0) == 0 and m.get("mtime_ms", 0) == 0)
         if not os.path.isfile(p):
-            v5.append({"space": m["space"], "missing": True})
+            v5.append({"space": m["space"],
+                       "state": "SKIPPED" if baseline_absent else "FAIL",
+                       "reason": "基线即无 MEMORY.md（不适用）" if baseline_absent
+                                 else "基线存在但执行后文件消失"})
             continue
         st = os.stat(p)
         chars = len(open(p, "r", encoding="utf-8", errors="ignore").read())
+        same = chars == m["chars"] and int(st.st_mtime * 1000) == m["mtime_ms"]
         v5.append({"space": m["space"], "chars": chars,
                    "chars_before": m["chars"],
                    "mtime": int(st.st_mtime * 1000),
                    "mtime_before": m["mtime_ms"],
-                   "same": chars == m["chars"] and int(st.st_mtime * 1000) == m["mtime_ms"]})
-    V["V5"] = {"ok": all(x.get("same", False) for x in v5), "items": v5}
+                   "same": same, "state": "OK" if same else "FAIL"})
+    checked5 = [x for x in v5 if x["state"] != "SKIPPED"]
+    V["V5"] = {"ok": all(x["state"] == "OK" for x in checked5),
+               "state": "SKIPPED" if not checked5 else
+                        ("OK" if all(x["state"] == "OK" for x in checked5) else "FAIL"),
+               "checked": len(checked5),
+               "skipped": [x["space"] for x in v5 if x["state"] == "SKIPPED"],
+               "items": v5}
 
     # V6 DB 行数：v9.4/3a 授权删行后，减少数必须精确等于 dbsync.deleted
     #   （未授权的行一行都不许多删；mtime 变化是授权删行的预期结果）
@@ -642,16 +719,30 @@ def do_finalize():
                "skipped_changed": sum(len((phases[n] or {}).get("skipped_changed", []))
                                       for n in phases)}
 
-    # V8 projects 体积差 / workspace\sessions 体积差 / 命名快照
+    # V8 projects / workspace\sessions 体积差 / 命名快照
+    #   v9.5：区分三类变化，不再要求 projects 字节完全相等。
+    #   ①projects 只允许本轮对话自身写入（增长），减少即越界删会话正文 → FAIL。
+    #   ②sessions 减少须由 retention 的授权删除量解释（容 1MB 误差）。
+    #   ③命名快照 SHA256 与执行前一致是硬红线。
     pb, pf, _ = X.dir_stat(os.path.join(WB, "projects"))
     sb, sf, _ = X.dir_stat(X.RET_SESSION_ROOT)
     snap = os.path.join(RUNS, "names-snapshot", "workspace-display-names.json")
     snap_ok = os.path.isfile(snap) and X.sha256_file(snap) == base["names_sha256"]
-    V["V8"] = {"ok": pb == base["projects_bytes"] and snap_ok,
+    pdiff = pb - base["projects_bytes"]
+    sdiff = sb - base["sessions_bytes"]
+    rt_by = ((phases["retention"] or {}).get("by_class") or {})
+    ret_authorized = sum(d.get("deleted_bytes", 0) for k, d in rt_by.items()
+                         if k == "sessionRollback")
+    own_write = pdiff > 0
+    projects_ok = pdiff >= 0                      # 会话正文只许增不许减
+    sessions_ok = (sdiff >= 0 or abs(sdiff) <= ret_authorized + MB)
+    V["V8"] = {"ok": projects_ok and sessions_ok and snap_ok,
+               "state": "OK" if (projects_ok and sessions_ok and snap_ok) else "FAIL",
                "projects_before": base["projects_bytes"], "projects_after": pb,
-               "projects_diff": pb - base["projects_bytes"],
+               "projects_diff": pdiff, "own_write": own_write,
                "sessions_before": base["sessions_bytes"], "sessions_after": sb,
-               "sessions_diff": sb - base["sessions_bytes"],
+               "sessions_diff": sdiff, "retention_authorized_bytes": ret_authorized,
+               "sessions_diff_explained": bool(sessions_ok),
                "names_snapshot_ok": snap_ok}
 
     # V9 到期批次 Test-Path False + 未到期批次体积差 0 + 回收站对账
@@ -682,16 +773,25 @@ def do_finalize():
                       and "方案 C" in str(m.get("reason", "")))
         except Exception:
             man_ok = False
-    V["V11"] = {"ok": (all(not os.path.isdir(x["from"]) and os.path.isdir(x["to"])
-                           for x in mv) and man_ok and snap_ok
-                       and V["V6"]["ok"]  # DB 行数精确匹配授权删行数
-                       and (not sp.get("db_sync", {}).get("enabled")
-                            or sp.get("db_sync", {}).get("ok", False))),
-                "moved": len(mv), "manifest_ok": man_ok,
-                "names_snapshot_ok": snap_ok,
-                "rebuilt_shells": sp.get("rebuilt_shells", []),
-                "db_rows": V["V6"]["rows_after"],
-                "db_sync": sp.get("db_sync", {})}
+    dbs = sp.get("db_sync", {})
+    if not mv and not sp.get("manifest") and not dbs.get("deleted"):
+        # v9.5：0 个候选 → 本阶段不适用，显式 SKIPPED（原来因缺 manifest 判 ✗）
+        V["V11"] = {"ok": True, "state": "SKIPPED",
+                    "reason": "本轮 0 个已删空间候选，2.7 未触发",
+                    "moved": 0, "manifest_ok": False,
+                    "names_snapshot_ok": snap_ok,
+                    "rebuilt_shells": sp.get("rebuilt_shells", []),
+                    "db_rows": V["V6"]["rows_after"], "db_sync": dbs}
+    else:
+        v11_ok = (all(not os.path.isdir(x["from"]) and os.path.isdir(x["to"])
+                      for x in mv) and man_ok and snap_ok
+                  and V["V6"]["ok"]  # DB 行数精确匹配授权删行数
+                  and (not dbs.get("enabled") or dbs.get("ok", False)))
+        V["V11"] = {"ok": v11_ok, "state": "OK" if v11_ok else "FAIL",
+                    "moved": len(mv), "manifest_ok": man_ok,
+                    "names_snapshot_ok": snap_ok,
+                    "rebuilt_shells": sp.get("rebuilt_shells", []),
+                    "db_rows": V["V6"]["rows_after"], "db_sync": dbs}
 
     disk_after = disk()
     # 占用地图：按策略每次重测
@@ -711,12 +811,29 @@ def do_finalize():
     released_MB = V["V9"]["released_MB"]
     retention_MB = round((rt.get("deleted_bytes_total", 0)) / MB, 2)
     sq_MB = round(sp.get("moved_bytes", 0) / MB, 4)
-    status = "OK" if all(v.get("ok") for v in V.values()) else "PARTIAL"
+    # v9.5 四态验收：每项显式 state=OK/SKIPPED/PARTIAL/FAIL。
+    # 未显式标注的按 ok 兜底；整轮 FAIL 优先于 PARTIAL，SKIPPED 不算失败。
+    for k, v in V.items():
+        if "state" not in v:
+            v["state"] = "OK" if v.get("ok") else "FAIL"
+    states = [v["state"] for v in V.values()]
+    if any(s == "FAIL" for s in states):
+        status = "FAIL"
+    elif any(s == "PARTIAL" for s in states):
+        status = "PARTIAL"
+    elif any(s == "SKIPPED" for s in states):
+        status = "OK_WITH_SKIPS"
+    else:
+        status = "OK"
+    summary = {"OK": 0, "SKIPPED": 0, "PARTIAL": 0, "FAIL": 0}
+    for s in states:
+        summary[s] = summary.get(s, 0) + 1
+    V_summary = summary
 
     # ---- 1) 运行记录 cleanup-runs\<yyyyMMdd-HHmm>.json（不含会话标题与文件名）----
     run_ts = datetime.datetime.fromtimestamp(time.time()).strftime("%Y%m%d-%H%M")
     record = {"ts": S["ts"], "runAt": run_ts, "finishedAt": now,
-              "policyVersion": "v9.3", "status": status,
+              "policyVersion": "v9.5", "status": status,
               "durationNote": "跨多轮续跑；单阶段独立预算，详见 phase_*.json",
               "cache": {"planned": len(cache_plan), "planned_MB": cache_MB,
                         "remain": remain, "by_rule": res.get("cache", {}).get("by_rule", {})},
@@ -751,7 +868,9 @@ def do_finalize():
               "spaceMap": [{"name": x["name"], "MB": x["MB"], "files": x["files"]}
                            for x in space_map_now],
               "disk": {"before": res.get("disk_before"), "after": disk_after},
-              "verification": {k: v.get("ok") for k, v in V.items()}}
+              "verification": {k: {"ok": v.get("ok"), "state": v["state"]}
+                               for k, v in V.items()},
+              "verificationSummary": V_summary}
     os.makedirs(RUNS, exist_ok=True)
     record_path = os.path.join(RUNS, "%s.json" % run_ts)
     dump(record_path, record)
@@ -760,7 +879,7 @@ def do_finalize():
     st = load(STATE)
     st["lastRunAt"] = now
     st["lastStatus"] = status
-    st["lastMode"] = "v9.4-full"
+    st["lastMode"] = "v9.5-full"
     st["lastRCount"] = S["R_count"]
     st["lastAliveCount"] = S["alive_count"]
     st["lastDeadCount"] = S["dead_count"]
@@ -773,19 +892,38 @@ def do_finalize():
                              for x in space_map_now[:10]},
                           "C_free_GB": round(freeC, 3),
                           "E_free_GB": round(freeE, 3)}
-    st["note"] = "v9.4：缓存/隔离/回滚/已删空间四类自动动作；已删空间含文件整目录移隔离区并同步删 workspaces 行；删除实体多进回收站，可用空间需用户手动清空才释放。"
-    qb = []
+    st["note"] = "v9.5：缓存/隔离/回滚/已删空间四类自动动作；已删空间含文件整目录移隔离区并同步删 workspaces 行；删除实体多进回收站，可用空间需用户手动清空才释放。"
+    # v9.5：按 (batch, root) 去重，旧版重复追加过两条同名 20261116
+    #   释放标记改为按 release 阶段实际释放的批次通用判定，去掉 20261104 硬编码
+    released_keys = set()
+    if V["V9"]["ok"]:
+        for b in load(S["plan_paths"]["release"]):
+            if not os.path.isdir(b["batchPath"]):
+                released_keys.add((str(b["batch"]), str(b["root"])))
+    qb, seen_batches = [], set()
     for b in st.get("quarantine", {}).get("batches", []):
-        if b.get("batch") == "20261104" and V["V9"]["ok"]:
+        key = (str(b.get("batch")), str(b.get("root")))
+        if key in released_keys:
             b["released"] = True
             b["releasedAt"] = now
+        if key in seen_batches:
+            continue
+        seen_batches.add(key)
         qb.append(b)
     if sp.get("manifest"):
-        qb.append({"batch": sp["batch"], "root": QR_E,
-                   "reason": "v9.4 方案 C：已删除空间隔离（含文件，同步删DB行）",
-                   "files": sp["manifest_items"], "MB": sq_MB,
-                   "at": sp.get("nextDue", now) - int(sp.get("ttlDays", 7)) * 86400000,
-                   "releaseAfter": sp.get("nextDue"), "released": False})
+        new_batch = {"batch": sp["batch"], "root": QR_E,
+                     "reason": "v9.5 方案 C：已删除空间隔离（含文件，同步删DB行）",
+                     "files": sp["manifest_items"], "MB": sq_MB,
+                     "at": sp.get("nextDue", now) - int(sp.get("ttlDays", 7)) * 86400000,
+                     "releaseAfter": sp.get("nextDue"), "released": False}
+        key = (str(new_batch["batch"]), str(new_batch["root"]))
+        if key in seen_batches:
+            for i, b in enumerate(qb):
+                if (str(b.get("batch")), str(b.get("root"))) == key:
+                    qb[i] = new_batch
+                    break
+        else:
+            qb.append(new_batch)
     st.setdefault("quarantine", {})["roots"] = [QR_E, QR_C]
     st["quarantine"]["batches"] = qb
     st["quarantine"]["note"] = "到期后由下一次运行自动释放，无需口令。"
@@ -800,11 +938,11 @@ def do_finalize():
                              "ttlDays": sp.get("ttlDays"),
                              "batch": sp.get("batch"),
                              "dbSync": sp.get("db_sync", {}),
-                             "version": "v9.4"}
+                             "version": "v9.5"}
     hist = st.get("history", [])
     hist.append({"at": now, "freedMB": cache_MB, "releasedMB": released_MB,
                  "retentionMB": retention_MB, "spaceQuarantineMB": sq_MB,
-                 "dirs": len(mv), "mode": "v9.3-full", "status": status,
+                 "dirs": len(mv), "mode": "v9.5-full", "status": status,
                  "note": "删除实体进回收站，可用空间未真正释放"})
     st["history"] = hist[-26:]
     dump(STATE, st)
@@ -829,7 +967,8 @@ def do_finalize():
     if os.path.exists(LOCK):
         os.remove(LOCK)
 
-    final = {"status": status, "verification": V, "record_path": record_path,
+    final = {"status": status, "verification": V, "verificationSummary": V_summary,
+             "record_path": record_path,
              "cache_MB": cache_MB, "released_MB": released_MB,
              "retention_MB": retention_MB, "sq_MB": sq_MB,
              "spaces": sp, "release": rel, "retention": rt,
@@ -840,8 +979,11 @@ def do_finalize():
              "run_ts": run_ts, "scan": S}
     dump(os.path.join(TMP, "final.json"), final)
     print("FINALIZE status=%s record=%s" % (status, record_path), flush=True)
-    print("  V: " + " ".join("%s%s" % (k, "✓" if v.get("ok") else "✗")
+    sym = {"OK": "✓", "SKIPPED": "−", "PARTIAL": "!", "FAIL": "✗"}
+    print("  V: " + " ".join("%s%s" % (k, sym.get(v["state"], "?"))
                             for k, v in V.items()), flush=True)
+    print("  states: " + " ".join("%s=%d" % (k, n) for k, n in V_summary.items()),
+          flush=True)
     print("  cache=%.2fMB release=%.2fMB retention=%.2fMB sq=%.4fMB" % (
         cache_MB, released_MB, retention_MB, sq_MB), flush=True)
     print("  C_free=%.3fGB E_free=%.3fGB recycle_C=%.2fMB recycle_E=%.2fMB" % (
@@ -853,10 +995,10 @@ def main():
     global S
     S = load(os.path.join(TMP, "scan.json"))
     phase = sys.argv[1] if len(sys.argv) > 1 else ""
-    fn = {"release": do_release, "retention": do_retention,
+    fn = {"cache": do_cache, "release": do_release, "retention": do_retention,
           "spaces": do_spaces, "finalize": do_finalize}.get(phase)
     if not fn:
-        print("USAGE: python finish.py release|retention|spaces|finalize")
+        print("USAGE: python finish.py cache|release|retention|spaces|finalize")
         sys.exit(2)
     fn()
 

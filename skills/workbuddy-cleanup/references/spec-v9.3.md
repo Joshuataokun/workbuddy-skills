@@ -308,12 +308,23 @@ pid 不存在或超 90 分钟 → 僵尸锁，接管。
 | V5 | 每个活空间 `MEMORY.md` 字符数与 mtime 与执行前完全一致 |
 | V6 | `workbuddy.db` 的 mtime 与 `workspaces` 行数与执行前一致 |
 | V7 | 本次删除/移动的对象 100% 落在「第 2 节白名单 + 第 2.5 节到期批次 + 第 2.6 节 retention 清单 + 第 2.7 节 spaces 清单」四者之内；`refused` 与 `skipped_changed` 如实列出 |
-| V8 | `projects\` 体积差 = 0；除第 2.5/2.6/2.7 节授权清单外未产生任何目录级删除；`workspace\sessions\` 体积差与 retention 计划量一致（±1 MB）；命名文件独立快照存在且 SHA256 与原件一致 |
+| V8 | `projects\` 只允许本轮对话自身写入（增长），**减少即越界删会话正文 → FAIL**；`workspace\sessions\` 减少量须由 retention 授权删除量解释（容 1 MB）；命名文件独立快照存在且 SHA256 与原件一致 |
 | V9 | 隔离区释放：每条被判到期的批次 `Test-Path` 为 False；未到期批次体积差 = 0；释放量与回收站增量对账，差异 ≥ 20% 时注明"已进回收站" |
 | V10 | retention 保护：未到期条目、24h 内有写入的会话、无正文会话、`exclusions` 白名单会话，四类一个字节未动；`backups\` 与编辑历史索引的未到期条目体积差 = 0 |
-| V11 | **spaceQuarantine 保护（v9.3 新增）**：有活会话、有显示名、24h 内有写入、体积 > maxDirMB 的目录一个字节未动；命名文件独立快照 SHA256 与原件一致；`workspaces` 表行数与 DB mtime 与执行前一致；已移入项源路径消失、目标路径存在且 manifest 合法；应用重建的空壳未被二次移动 |
+| V11 | **spaceQuarantine 保护（v9.5 修订）**：有活会话、有显示名、24h 内有写入的目录一个字节未动（v9.4 起无体积上限）；命名文件独立快照 SHA256 与原件一致；DB 减少行数须精确等于 `db_sync.deleted`（多删一行即 FAIL）；已移入项源路径消失、目标路径存在且 manifest 合法；应用重建的空壳未被二次移动。**0 个候选时判 `SKIPPED`，不判 FAIL** |
 
-V2/V4/V6/V8/V10/V11 是"没碰你东西"的证明，任一 ✗ → 结果 `PARTIAL`，置顶。应用自身写入导致的 V6/V8 变化要注明来源，不算越界但如实标 ✗。
+## 验收四态（v9.5 新增）
+
+每项验收输出 `state` ∈ `OK / SKIPPED / PARTIAL / FAIL`，整轮 `status` 取最差者；`SKIPPED` 不算失败，但单独列进报告。
+
+| 状态 | 含义 | 典型场景 |
+|---|---|---|
+| `OK` | 本项适用且通过 | V1 缓存 remain=0 |
+| `SKIPPED` | 本项不适用（无对象可验） | V11 0 个已删空间候选；V5 基线即无 MEMORY.md |
+| `PARTIAL` | 阶段未完成或证据不足 | retention 阶段中断 |
+| `FAIL` | 检测到越界或未授权改动 | projects 体积减少、DB 多删行 |
+
+V2/V4/V6/V8/V10/V11 是"没碰你东西"的证明，任一 `FAIL` → 整轮 `FAIL`，置顶。应用自身写入（projects 增长、DB mtime 变化）已在 V6/V8 判据中显式区分，不再误报。
 
 # 9. 报告（Markdown，48 行以内）
 

@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""v9.3 执行阶段：只按冻结清单删/移，绝不重新枚举目录决定删什么。
+"""v9.3 执行阶段（历史函数库，v9.5 起只作纯函数被 finish.py 导入）：绝不重新枚举目录决定删什么。
 先做命名文件灾备（2.6/2.7 共同前置，失败则整节中止）。
 每条：路径断言 → Test-Path → 重取 size/mtime 与计划比对 → 逐文件删 → exists 复核。
 禁止 -Recurse / 禁止管道；空目录用 os.rmdir 按路径长度倒序删。"""
@@ -427,7 +427,7 @@ def main():
             if ok_items:
                 man = {"batch": "%s-%s" % (day, ts.split("-")[1]),
                        "createdAt": int(time.time() * 1000),
-                       "reason": "v9.4 方案 C：已删除空间隔离（含文件，同步删DB行）",
+                       "reason": "v9.5 方案 C：已删除空间隔离（含文件，同步删DB行）",
                        "items": ok_items}
                 mp = os.path.join(batchdir, "manifest.json")
                 with open(mp, "w", encoding="utf-8") as f:

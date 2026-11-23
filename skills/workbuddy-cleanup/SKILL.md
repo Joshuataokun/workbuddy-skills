@@ -2,15 +2,15 @@
 name: workbuddy-cleanup
 display_name: WorkBuddy 工作空间体检与到期回收
 display_name_en: WorkBuddy Workspace Health & Retention Cleanup
-description: WorkBuddy 自身工作空间的体检 + 到期自动回收技能（v9.3）。当用户说「工作空间体检」「清缓存」「定时清理」「清理缓存」「查占用地图」「工作空间占用」「哪些空间可以清」「清已删空间」「隔离区到期释放」「到期回滚/备份清理」「保留回滚」「改期限」「取消保留」时使用。只自动动四类：白名单缓存、到期隔离批次、到期回滚/备份、严格筛选的已删空间（同盘移隔离区）；其余一律只出清单等口令。红线：绝不删活空间、会话正文、projects、数据库、命名文件、回收站。区别于 c-drive-cleaner（整机 C 盘清理），本技能只管 .workbuddy 内部。
-description_zh: WorkBuddy 自身工作空间的体检 + 到期自动回收技能（v9.3）。四类自动动作：清白名单缓存、释放到期隔离批次、清到期回滚/备份、把严格筛选的已删空间同盘移入隔离区。其余只出清单等口令。绝不删会话正文、活空间、数据库、命名文件。
-description_en: WorkBuddy workspace health check and retention-based cleanup (v9.3). Four automatic actions only: whitelisted caches, expired quarantine batches, expired rollback/backup files, and same-drive quarantine of strictly filtered deleted spaces. Everything else is report-only until an explicit command. Never touches session bodies, live spaces, the DB, or display-name files.
-version: 1.0.0
+description: WorkBuddy 自身工作空间的体检 + 到期自动回收技能（v9.5）。当用户说「工作空间体检」「清缓存」「定时清理」「清理缓存」「查占用地图」「工作空间占用」「哪些空间可以清」「清已删空间」「隔离区到期释放」「到期回滚/备份清理」「保留回滚」「改期限」「取消保留」时使用。只自动动四类：白名单缓存、到期隔离批次、到期回滚/备份、严格筛选的已删空间（同盘移隔离区并同步删注册表行）；其余一律只出清单等口令。红线：绝不删活空间、会话正文、projects、命名文件、回收站；数据库仅在已删空间授权范围内删行。区别于 c-drive-cleaner（整机 C 盘清理），本技能只管 .workbuddy 内部。
+description_zh: WorkBuddy 自身工作空间的体检 + 到期自动回收技能（v9.5）。四类自动动作：清白名单缓存、释放到期隔离批次、清到期回滚/备份、把严格筛选的已删空间同盘移入隔离区并同步删注册表行。其余只出清单等口令。绝不删会话正文、活空间、命名文件；数据库仅在授权范围内删行。
+description_en: WorkBuddy workspace health check and retention-based cleanup (v9.5). Four automatic actions only: whitelisted caches, expired quarantine batches, expired rollback/backup files, and same-drive quarantine of strictly filtered deleted spaces (with authorized registry-row removal). Everything else is report-only until an explicit command. Never touches session bodies, live spaces, or display-name files; DB rows are removed only within the authorized deleted-space scope.
+version: 1.2.0
 author: Joshuataokun
-tags: WorkBuddy,工作空间,清理,缓存,体检,占用地图,隔离区,回滚,备份,清已删空间,保留回滚,改期限,v9.3
+tags: WorkBuddy,工作空间,清理,缓存,体检,占用地图,隔离区,回滚,备份,清已删空间,保留回滚,改期限,v9.5
 ---
 
-# WorkBuddy 工作空间体检与到期回收（v9.3）
+# WorkBuddy 工作空间体检与到期回收（v9.5）
 
 ## 中文速览
 
@@ -26,7 +26,7 @@ tags: WorkBuddy,工作空间,清理,缓存,体检,占用地图,隔离区,回滚,
 
 | 类 | 动作 | 授权来源 | 期限从哪读 |
 |---|---|---|---|
-| 2 缓存 | 白名单目录逐文件删，24h 内不动 | 策略 `autoDeleteWhitelist` | 各规则 `ttlHours` |
+| 2 缓存 | `finish.py cache` 白名单目录逐文件删，24h 内不动；**v9.5 补齐该阶段** | 策略 `autoDeleteWhitelist` | 各规则 `ttlHours` |
 | 2.5 隔离区 | 到期批次释放（删到批次根） | 用户 11-04「自动检测超期隔离，自动删」 | `quarantine.ttlDays` |
 | 2.6 回滚备份 | 三类到期条目删（仅三个具名子目录） | 用户 11-09「所有回滚备份设期限」 | `retention.classes[].ttlDays` |
 | 2.7 已删空间 | 严格筛选后**整目录连同全部文件同盘移入隔离区**，不直接删；成功后**同步删 workspaces 表对应行** | 用户 11-16 选 1b/2a/3a（11-09 方案 C 是前身） | `spaceQuarantine.ttlDays` |
@@ -41,18 +41,20 @@ tags: WorkBuddy,工作空间,清理,缓存,体检,占用地图,隔离区,回滚,
 
 ## 三、执行前必读
 
-1. **完整规格**：`references/spec-v9.3.md` —— 四类动作的判定、保护、报告格式、V1–V11 验收，动手前必须读。v9.4 起 2.7 节含「带文件空间入选 + DB 同步删行」，以本节和 `cleanup-policy.json` 为准。
+1. **完整规格**：`references/spec-v9.3.md` —— 四类动作的判定、保护、报告格式、V1–V11 验收与四态状态机，动手前必须读。v9.4 起 2.7 节含「带文件空间入选 + DB 同步删行」，以本节和 `cleanup-policy.json` 为准。
 2. **踩过的坑**：`references/pitfalls.md` —— 11-16 这轮新查出来的坑都在里面（并发锁、全局预算连坐、回收站假释放、大小写归一化、checkpoint 不等于完成等）。**这是本技能最重要的部分，动手前必读。**
-3. **策略字段**：`references/policy.md` —— `cleanup-policy.json` 哪些字段是开关、哪些只是注释（注释不能当开关读）。
-4. **脚本用法**：`scripts/README.md` —— 四阶段脚本的调用顺序与参数。
+3. **策略字段**：`references/policy.md` —— `cleanup-policy.json` 哪些字段是开关、哪些只是注释（注释不能当开关读）。**改完策略或文档必须跑 `python scripts/policy_check.py` 做漂移检测。**
+4. **脚本用法**：`scripts/README.md` —— 五阶段脚本的调用顺序与参数（v9.5 起含 `cache`）。
 
 ## 四、执行骨架（每一步都不能省）
 
 ```
 启动锁 → 读策略 → 只读扫描 + 冻结四类计划 → 命名文件灾备(SHA256)
-  → 逐阶段执行(单线程/独立预算/幂等) → 三段对账 → V1-V11 验收
-  → 写运行记录 + 更新 cleanup-state.json → 删锁
+  → 逐阶段执行(单线程/独立预算/幂等)：cache → release → retention → spaces
+  → 三段对账 → V1-V11 四态验收 → 写运行记录 + 更新 state → 删锁
 ```
+
+**v9.5 关键修复**：`cache` 阶段此前只存在于被禁用的 `execute.py`，`finish.py` 的阶段分发里没有它 → 第一类自动动作名存实亡、V1 恒 ✗。现在 `do_cache()` 按冻结清单执行，并由它产出 `result.json`（旧版该依赖被禁用的 execute.py，导致 finalize 跑不通）。首轮务必 `WB_CLEAN_DRYRUN=1` 零删除复核一遍。
 
 ### 1. 锁
 `$WB\cleanup.lock = {"pid":<int>,"startedAt":<毫秒>,"host":"<主机名>"}`。有效锁且 pid 存活 → 跳过；僵尸锁可接管；**结束必须删锁（try/finally）**。本轮就因中途被用户打断、未走 finalize，锁一直留在盘上。
@@ -82,6 +84,8 @@ Markdown 48 行内，占用地图按体积降序每行写「性质」（是什�
 
 `清缓存` / `清已删空间` / `保留回滚 <id前8位>` / `取消保留 <id前8位>` / `改期限 <类目> <天数>` / `清已删会话残骸` / `清无引用上传图` / `清索引残留` / `清 tool-results` / `恢复 <批次>`。
 
+**提前释放未到期隔离批次（v9.5）**：不写进策略、不改 manifest 时间（保审计），用 `WB_CLEAN_FORCE_RELEASE=<yyyyMMdd>` 环境变量点名批次重扫。该开关**仅豁免"到期"判定**，manifest 合法性、路径断言、24h 写入守卫一律保留；未点名的批次照常按期限排除。执行仍走标准 `release` 阶段逐文件删与三段对账。2026-11-23 用户授权提前释放 `20261116` 用过一次。
+
 已移除 `清回滚备份`（改自动）；没有「释放隔离区」口令（自动）。执行任何口令：先列清单 → 一律先进隔离区（同盘 Move，失败不回退成直接删）→ 执行前重算归属 → 逐文件删 + 三步删空目录 → 给删前/删后/差值。
 
 ## 六、环境前提与性能（11-16 查证，写进报告）
@@ -109,18 +113,31 @@ Markdown 48 行内，占用地图按体积降序每行写「性质」（是什�
 9. `tasklist` 默认 UTF-8 解 GBK 输出崩 → `capture_output` + `decode('gbk')`。
 10. PowerShell 5.1 不支持 `&&` → 用 `;`。
 
-## 八、当前磁盘残留状态（2026-11-16，交接用）
+## 八、最近一次运行（2026-11-23，交接用）
 
-定时任务已由用户删除，留了半截现场。**数字会随回读变化，不要照抄，重跑前先用 `status.py` 量一次**：
+**数字会随回读变化，不要照抄，重跑前先用 `status.py` 量一次**。标准顺序：
 
 ```
-WB_CLEAN_WORKDIR="C:/Users/Administrator/AppData/Local/Temp/wbv93" python scripts/status.py
+WB_CLEAN_WORKDIR="<工作目录>" python scripts/scan.py
+WB_CLEAN_WORKDIR="<工作目录>" python scripts/status.py
+WB_CLEAN_WORKDIR="<工作目录>" WB_CLEAN_DRYRUN=1 python scripts/finish.py cache   # 首轮零删除
+WB_CLEAN_WORKDIR="<工作目录>" python scripts/finish.py cache
+WB_CLEAN_WORKDIR="<工作目录>" python scripts/finish.py release
+WB_CLEAN_WORKDIR="<工作目录>" python scripts/finish.py retention
+WB_CLEAN_WORKDIR="<工作目录>" python scripts/finish.py spaces
+WB_CLEAN_WORKDIR="<工作目录>" python scripts/finish.py finalize
 ```
 
-移交时（15:10 回读）大致状态：`C:\...\cleanup-quarantine\20261104` 批次还剩约 8300 个碎文件（<1 MB）、retention 14546 项中约 895 项已删（是被打断的第二轮干的，未落盘）、4 个空间已移入 `E:\WorkBuddy\.trash-quarantine\20261116`（manifest 合法，到期 2026-11-23）、僵尸锁 `cleanup.lock` 仍在（pid 14464 已死）。
+11-23 09:32 实跑：缓存 1139 项 / 363.92MB、到期回滚 9789 项 / 318.33MB 全清，C 盘真释放 0.637GB（用户已关删除保护，回收站 0MB）。隔离批次 `20261116` 按 manifest 于 11-23 15:59 满 7 天，用户当日授权提前释放。定时任务已删除，无僵尸锁。
 
-后续若重跑：先删僵尸锁 → 用同一 `WB_CLEAN_WORKDIR` 指向旧现场 → 按冻结计划分阶段续跑（`finish.py release` / `retention` / `spaces` / `finalize`）。**不要重新扫描覆盖旧计划**，除非确认计划本身有错（见 pitfalls A5/A6）。
+**不要重新扫描覆盖旧冻结计划**，除非确认计划本身有错（见 pitfalls A5/A6）。`result.json` 现在由 `do_cache` 产出，不再手工构造。
 
 ---
 
-**版本**：1.1.0（2026-11-16）。在 1.0.0 基础上按用户 1b/2a/3a 授权升级 2.7：取消候选体积上限（纳入带文件空间）、整目录移隔离区 7 天释放、成功后同步删 workspaces 表对应行（备份+manifest 交叉验证+V6 精确计数）。策略升 v9.4，脚本 scan.py/finish.py 同步改。回滚点在 `cleanup-runs/backup-before-1b2a3a-20261116/`。
+**版本**：1.2.0 / v9.5（2026-11-23）。在 1.1.0 基础上按用户「方案 A」升级：
+1. 补齐 `do_cache()` 阶段并由其产出 `result.json`（修复第一类自动动作名存实亡、V1 恒 ✗、finalize 依赖被禁用脚本三处缺陷）。
+2. 验收改四态 `OK / SKIPPED / PARTIAL / FAIL`：V5 基线即无 MEMORY.md 判 SKIPPED；V8 区分自身写入与授权清理；V11 零候选判 SKIPPED。
+3. 新增 `scripts/policy_check.py` 漂移检测；`noDbWrite` 与 `maxDirMB` 两个字段已移除，同步修掉 `policy.md`、spec 的 V11 描述；frontmatter 与标题统一 v9.5。
+4. `cleanup-state.json` 批次按 `batch+root` 去重（旧版有两条同名 20261116）。
+
+联网 + GitHub 调研依据：Plan/Apply 分离与执行前重校验（Terraform / TheCleaners / Cleanr）、空集合显式 N/A（anolisa `no_candidates`、IOMETE `SKIPPED`）、文档-配置漂移检测（Zylos / APL）。远端仓库 `Joshuataokun/workbuddy-skills` 的 finish.py 同样缺 cache 阶段，确认是拆分阶段的原生缺陷。回滚点：`cleanup-runs/backup-before-v9.5-20261123/`。

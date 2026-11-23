@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""v9.3 扫描阶段：只读。采集体检数据 + 验收基线 + 冻结四份计划清单。
+"""v9.5 扫描阶段：只读。采集体检数据 + 验收基线 + 冻结四份计划清单。
 绝不删除/移动任何对象。所有判定依据 cleanup-policy.json。"""
 import sqlite3, os, json, re, time, datetime, hashlib, shutil
 
@@ -133,9 +133,14 @@ def main():
     sq_min_dead = int(cr.get("requireDeadSessionsMin", 1))  # 至少 1 条软删会话
     sq_written_ms = cr.get("excludeIfWrittenWithinHours", 24) * 3600000
     sq_exclude = set(cr.get("excludeDirNames", []))
+    # v9.5：用户显式授权提前释放的批次（逗号分隔的 yyyyMMdd）。
+    # 只跳过「到期」判定；manifest 合法性、路径断言、24h 写入守卫全部保留。
+    force_release = set(x.strip() for x in
+                        os.environ.get("WB_CLEAN_FORCE_RELEASE", "").split(",") if x.strip())
 
     out = {"ts": ts, "now_ms": NOW, "active_h": active_h,
-           "q_ttl_days": q.get("ttlDays", 7), "sq_ttl_days": sq.get("ttlDays", 7)}
+           "q_ttl_days": q.get("ttlDays", 7), "sq_ttl_days": sq.get("ttlDays", 7),
+           "force_release": sorted(force_release)}
     out["policy_retention_days"] = {c["name"]: c["ttlDays"] for c in ret.get("classes", [])}
 
     # ---------- DB ----------
@@ -412,7 +417,7 @@ def main():
             cand.append({"dir": name, "path": p, "bytes": b, "files": f,
                          "lastWrite": mx, "aliveSessions": al, "deadSessions": dd,
                          "hasDisplayName": has_name,
-                         "reason": "v9.4 方案C：在表+0活会话+无显示名+>=%d软删会话+24h无写入（不限体积）" % sq_min_dead})
+                         "reason": "v9.5 方案C：在表+0活会话+无显示名+>=%d软删会话+24h无写入（不限体积）" % sq_min_dead})
     out["inventory"] = inv
     out["candidates_27"] = cand
     out["candidate_total_bytes"] = sum(c["bytes"] for c in cand)
@@ -579,14 +584,20 @@ def main():
                 # 近期写入
                 e["recent_write"] = (mx > 0 and (NOW - mx) < q_guard_ms)
                 e["max_mtime"] = mx
+                forced = d in force_release
+                e["force_released"] = forced
                 reasons = []
-                if age_ms < q_ttl_ms: reasons.append("未到期 剩 %.1f 天" % e["remaining_days"])
+                # 用户显式授权提前释放：只豁免「到期」，不豁免任何其它保护
+                if not forced and age_ms < q_ttl_ms:
+                    reasons.append("未到期 剩 %.1f 天" % e["remaining_days"])
                 if e["recent_write"]: reasons.append("24h 内有写入 延后")
                 if mj is None: reasons.append("缺合法 manifest 或 items 为空")
                 if reasons:
                     e["eligible"] = False; e["reason"] = "；".join(reasons)
                 else:
-                    e["eligible"] = True; e["reason"] = "五条全满足 → 到期自动释放"
+                    e["eligible"] = True
+                    e["reason"] = ("用户授权提前释放（仅豁免到期）" if forced
+                                   else "五条全满足 → 到期自动释放")
                 batches.append(e)
                 if e["eligible"]:
                     flist = []

@@ -11,6 +11,8 @@
 | `WB_CLEAN_WORKDIR` | `<技能目录>/../.work` | 工作目录（scan.json / 基线 / 冻结计划结果 / phase 快照） |
 | `WB_CLEAN_AUTOMATION_MEMORY` | 空（不写） | 定时任务 memory.md 路径；定时任务已删就别设 |
 | `WBV93_BUDGET` | `480` | 单阶段单轮预算秒数（前台 600s 超时留余量） |
+| `WB_CLEAN_DRYRUN` | `0` | 设为 `1` 时 `cache` 阶段只做路径断言与复核、零删除，不标 complete |
+| `WB_CLEAN_FORCE_RELEASE` | 空 | 用户显式授权提前释放的隔离批次，逗号分隔 `yyyyMMdd`，如 `20261116`。**仅豁免到期判定**，manifest 合法性、路径断言、24h 写入守卫不变；不写进策略文件，用完即止 |
 
 续跑 2026-11-16 的半截现场要指向旧工作目录：`export WB_CLEAN_WORKDIR="C:/Users/Administrator/AppData/Local/Temp/wbv93"`（Windows 用 `set` 或 PowerShell `$env:`）。
 
@@ -30,16 +32,23 @@ python scan.py
 # 2. 只读对账（随便跑，确认计划与磁盘一致）
 python status.py
 
-# 3. 分阶段执行：一次只跑一个阶段，跑完一个再跑下一个
+# 3. 分阶段执行：一次只跑一个阶段，跑完一个再跑下一个（v9.5 起五阶段）
+WB_CLEAN_DRYRUN=1 python finish.py cache    # 首轮零删除复核（强烈建议）
+python finish.py cache        # 清白名单缓存，并产出 result.json
 python finish.py release      # 可在多轮里反复跑，幂等，每轮独立预算
 python finish.py retention
 python finish.py spaces
 #   每段产出 <workdir>\phase_<name>.json；单线程、逐文件、独立预算
 #   完成判据：phase.complete == true（全量回读 remain=0 + 目录 Test-Path=False）
+#   result.json 由 cache 阶段产出，finalize 依赖它；不要再手工构造
 
 # 4. 收尾：验收 + 写运行记录 + 更新 state + 删锁
 python finish.py finalize
 #   产出 <workdir>\final.json；结果在对话里报告，不写报告文件到工作空间
+#   验收四态：OK / SKIPPED / PARTIAL / FAIL；SKIPPED 不算失败
+
+# 5. 改过策略或文档后，跑漂移检测（只读）
+python policy_check.py
 ```
 
 ## 关键约束（改脚本前先读 pitfalls.md）
@@ -55,5 +64,6 @@ python finish.py finalize
 ## 已知缺口（交接状态）
 
 - `execute.py` 是早期「一次性全执行」版本，保留作函数库（提供 `under/norm/rm_file/verify_item/rm_empty_dirs/dir_stat/disk_snapshot` 等），**不要再直接用它整批执行**——它有全局预算连坐问题（A2）。执行入口统一走 `finish.py`。
-- `finish.py` 的 `do_finalize()` 里 V9/V10 验收依赖 phase 完成标志；如果某阶段没跑完就 finalize，对应验收会 ✗，如实报 PARTIAL，不要手工改标志。
-- 本轮（11-16）被用户中途打断，release/retention 未跑完、锁未删，见 SKILL.md 第八节。
+- `finish.py` 的 `do_finalize()` 里 V9/V10 验收依赖 phase 完成标志；如果某阶段没跑完就 finalize，对应验收判 `PARTIAL`/`FAIL`，如实报，不要手工改标志。
+- **v9.5 已修复**：`cache` 阶段此前缺失导致第一类自动动作不执行、`result.json` 无产出、`finalize` 跑不通；V5/V8/V11 曾把"不适用/自身写入"误判 ✗。详见 SKILL.md 第八节。
+- 定时任务已删除，无僵尸锁；最近一次完整运行见 SKILL.md 第八节（2026-11-23）。
