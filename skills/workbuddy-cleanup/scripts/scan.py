@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""v9.5 扫描阶段：只读。采集体检数据 + 验收基线 + 冻结四份计划清单。
+"""v9.5.1 扫描阶段：只读。采集体检数据 + 验收基线 + 冻结四份计划清单。
 绝不删除/移动任何对象。所有判定依据 cleanup-policy.json。"""
 import sqlite3, os, json, re, time, datetime, hashlib, shutil
 
@@ -725,7 +725,9 @@ def main():
                 "ttlDays": c.get("ttlDays", 7),
                 "due_count": len(due), "due_bytes": sum(e["bytes"] for e in due),
                 "notdue_count": len(notdue), "notdue_bytes": sum(e["bytes"] for e in notdue),
-                "nearest_days_left": min([e["days_left"] for e in notdue], default=None),
+                # v9.5.1：无未到期条目时写 0，不要写 None。
+                # 旧版写 null 会让 finish.py 的 max(0.0, ...) 抛 TypeError。
+                "nearest_days_left": min([e["days_left"] for e in notdue], default=0),
                 "protect_reasons": prot_reasons,
             }
     out["retention_plan_count"] = len(retention_plan)

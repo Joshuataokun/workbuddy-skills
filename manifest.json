@@ -1,7 +1,7 @@
 {
-  "synced_at": "2026-11-23 10:00:20",
-  "skills_count": 10,
-  "total_bytes": 1452139,
+  "synced_at": "2026-11-29 16:47:51",
+  "skills_count": 7,
+  "total_bytes": 1243343,
   "skills": [
     {
       "dir": "c-drive-cleaner",
@@ -25,20 +25,6 @@
       "sha256_of_manifest": "afb1971f1ced1281"
     },
     {
-      "dir": "game-server-research",
-      "source": "local",
-      "files": 5,
-      "bytes": 53749,
-      "sha256_of_manifest": "210d7e7ef338749a"
-    },
-    {
-      "dir": "html-shot",
-      "source": "local",
-      "files": 12,
-      "bytes": 139732,
-      "sha256_of_manifest": "f9ceae6330d652f3"
-    },
-    {
       "dir": "my-project-card",
       "source": "local",
       "files": 16,
@@ -53,13 +39,6 @@
       "sha256_of_manifest": "3c9fcf1cdff251c5"
     },
     {
-      "dir": "research-vault",
-      "source": "local",
-      "files": 2,
-      "bytes": 16174,
-      "sha256_of_manifest": "516b3b55a0070395"
-    },
-    {
       "dir": "tuniu-cli",
       "source": "local",
       "files": 11,
@@ -70,8 +49,8 @@
       "dir": "workbuddy-cleanup",
       "source": "local",
       "files": 11,
-      "bytes": 202507,
-      "sha256_of_manifest": "f92c355a6d78e99d"
+      "bytes": 203366,
+      "sha256_of_manifest": "6a886fe0a8adc488"
     }
   ]
 }

@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""v9.5 分阶段续跑 finish.py
+"""v9.5.1 分阶段续跑 finish.py
 
 背景：resume.py 用「一个全局预算」，隔离区释放阶段耗光预算后会把
 retention / spaces 两个阶段一并跳过，导致连续多轮卡在 release。
@@ -14,6 +14,7 @@ retention / spaces 两个阶段一并跳过，导致连续多轮卡在 release�
 环境：WBV93_BUDGET 单轮秒数（默认 480，前台 600s 超时留余量）
       WB_CLEAN_DRYRUN=1 时 cache 阶段只复核不删（首轮零删除）
 v9.5：补齐第一类自动动作 cache 阶段，result.json 由 do_cache 产出。
+v9.5.1：修 nearest_days_left 空值导致的 finalize 崩溃。
 """
 import os, json, time, sys, shutil, re, datetime, collections, sqlite3
 
@@ -833,7 +834,7 @@ def do_finalize():
     # ---- 1) 运行记录 cleanup-runs\<yyyyMMdd-HHmm>.json（不含会话标题与文件名）----
     run_ts = datetime.datetime.fromtimestamp(time.time()).strftime("%Y%m%d-%H%M")
     record = {"ts": S["ts"], "runAt": run_ts, "finishedAt": now,
-              "policyVersion": "v9.5", "status": status,
+              "policyVersion": "v9.5.1", "status": status,
               "durationNote": "跨多轮续跑；单阶段独立预算，详见 phase_*.json",
               "cache": {"planned": len(cache_plan), "planned_MB": cache_MB,
                         "remain": remain, "by_rule": res.get("cache", {}).get("by_rule", {})},
@@ -879,7 +880,7 @@ def do_finalize():
     st = load(STATE)
     st["lastRunAt"] = now
     st["lastStatus"] = status
-    st["lastMode"] = "v9.5-full"
+    st["lastMode"] = "v9.5.1-full"
     st["lastRCount"] = S["R_count"]
     st["lastAliveCount"] = S["alive_count"]
     st["lastDeadCount"] = S["dead_count"]
@@ -930,7 +931,8 @@ def do_finalize():
     rs = S.get("retention_summary", {})
     st["retention"] = {"nextDue": {
         k: {"ttlDays": v.get("ttlDays"),
-            "nearestDaysLeft": round(max(0.0, v.get("nearest_days_left", 0)), 2),
+            # v9.5.1：历史 scan.json 可能带 null；get 的默认值对 None 不生效，用 or 0 兜底
+            "nearestDaysLeft": round(max(0.0, v.get("nearest_days_left") or 0), 2),
             "notdue_count": v.get("notdue_count"), "notdue_MB": round(v.get("notdue_bytes", 0) / MB, 2)}
         for k, v in rs.items()}}
     st["spaceQuarantine"] = {"nextDue": sp.get("nextDue"),
@@ -938,7 +940,7 @@ def do_finalize():
                              "ttlDays": sp.get("ttlDays"),
                              "batch": sp.get("batch"),
                              "dbSync": sp.get("db_sync", {}),
-                             "version": "v9.5"}
+                             "version": "v9.5.1"}
     hist = st.get("history", [])
     hist.append({"at": now, "freedMB": cache_MB, "releasedMB": released_MB,
                  "retentionMB": retention_MB, "spaceQuarantineMB": sq_MB,

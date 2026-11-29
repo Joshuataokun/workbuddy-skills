@@ -2,15 +2,15 @@
 name: workbuddy-cleanup
 display_name: WorkBuddy 工作空间体检与到期回收
 display_name_en: WorkBuddy Workspace Health & Retention Cleanup
-description: WorkBuddy 自身工作空间的体检 + 到期自动回收技能（v9.5）。当用户说「工作空间体检」「清缓存」「定时清理」「清理缓存」「查占用地图」「工作空间占用」「哪些空间可以清」「清已删空间」「隔离区到期释放」「到期回滚/备份清理」「保留回滚」「改期限」「取消保留」时使用。只自动动四类：白名单缓存、到期隔离批次、到期回滚/备份、严格筛选的已删空间（同盘移隔离区并同步删注册表行）；其余一律只出清单等口令。红线：绝不删活空间、会话正文、projects、命名文件、回收站；数据库仅在已删空间授权范围内删行。区别于 c-drive-cleaner（整机 C 盘清理），本技能只管 .workbuddy 内部。
-description_zh: WorkBuddy 自身工作空间的体检 + 到期自动回收技能（v9.5）。四类自动动作：清白名单缓存、释放到期隔离批次、清到期回滚/备份、把严格筛选的已删空间同盘移入隔离区并同步删注册表行。其余只出清单等口令。绝不删会话正文、活空间、命名文件；数据库仅在授权范围内删行。
-description_en: WorkBuddy workspace health check and retention-based cleanup (v9.5). Four automatic actions only: whitelisted caches, expired quarantine batches, expired rollback/backup files, and same-drive quarantine of strictly filtered deleted spaces (with authorized registry-row removal). Everything else is report-only until an explicit command. Never touches session bodies, live spaces, or display-name files; DB rows are removed only within the authorized deleted-space scope.
-version: 1.2.0
+description: WorkBuddy 自身工作空间的体检 + 到期自动回收技能（v9.5.1）。当用户说「工作空间体检」「清缓存」「定时清理」「清理缓存」「查占用地图」「工作空间占用」「哪些空间可以清」「清已删空间」「隔离区到期释放」「到期回滚/备份清理」「保留回滚」「改期限」「取消保留」时使用。只自动动四类：白名单缓存、到期隔离批次、到期回滚/备份、严格筛选的已删空间（同盘移隔离区并同步删注册表行）；其余一律只出清单等口令。红线：绝不删活空间、会话正文、projects、命名文件、回收站；数据库仅在已删空间授权范围内删行。区别于 c-drive-cleaner（整机 C 盘清理），本技能只管 .workbuddy 内部。
+description_zh: WorkBuddy 自身工作空间的体检 + 到期自动回收技能（v9.5.1）。四类自动动作：清白名单缓存、释放到期隔离批次、清到期回滚/备份、把严格筛选的已删空间同盘移入隔离区并同步删注册表行。其余只出清单等口令。绝不删会话正文、活空间、命名文件；数据库仅在授权范围内删行。
+description_en: WorkBuddy workspace health check and retention-based cleanup (v9.5.1). Four automatic actions only: whitelisted caches, expired quarantine batches, expired rollback/backup files, and same-drive quarantine of strictly filtered deleted spaces (with authorized registry-row removal). Everything else is report-only until an explicit command. Never touches session bodies, live spaces, or display-name files; DB rows are removed only within the authorized deleted-space scope.
+version: 1.2.1
 author: Joshuataokun
-tags: WorkBuddy,工作空间,清理,缓存,体检,占用地图,隔离区,回滚,备份,清已删空间,保留回滚,改期限,v9.5
+tags: WorkBuddy,工作空间,清理,缓存,体检,占用地图,隔离区,回滚,备份,清已删空间,保留回滚,改期限,v9.5.1
 ---
 
-# WorkBuddy 工作空间体检与到期回收（v9.5）
+# WorkBuddy 工作空间体检与到期回收（v9.5.1）
 
 ## 中文速览
 
@@ -134,7 +134,9 @@ WB_CLEAN_WORKDIR="<工作目录>" python scripts/finish.py finalize
 
 ---
 
-**版本**：1.2.0 / v9.5（2026-11-23）。在 1.1.0 基础上按用户「方案 A」升级：
+**版本**：1.2.1 / v9.5.1（2026-11-29）。在 1.2.0 基础上修 `nearest_days_left` 空值边界：`scan.py` 对「无未到期条目」的类写 `0` 而非 `None`，`finish.py` 用 `or 0` 兜底（兼容历史 scan.json 的 null）。触发场景：某类 retention 条目全部到期时，`finalize` 原本抛 `TypeError: '>' not supported between 'NoneType' and 'float'`。改动仅限两处表达式，红线与清理口径不变；回滚点 `cleanup-runs/backup-before-nullfix-20261129/`。
+
+**上一版** 1.2.0 / v9.5（2026-11-23）。在 1.1.0 基础上按用户「方案 A」升级：
 1. 补齐 `do_cache()` 阶段并由其产出 `result.json`（修复第一类自动动作名存实亡、V1 恒 ✗、finalize 依赖被禁用脚本三处缺陷）。
 2. 验收改四态 `OK / SKIPPED / PARTIAL / FAIL`：V5 基线即无 MEMORY.md 判 SKIPPED；V8 区分自身写入与授权清理；V11 零候选判 SKIPPED。
 3. 新增 `scripts/policy_check.py` 漂移检测；`noDbWrite` 与 `maxDirMB` 两个字段已移除，同步修掉 `policy.md`、spec 的 V11 描述；frontmatter 与标题统一 v9.5。
