@@ -50,5 +50,24 @@ if [ -f "$TARGET/html-shot/package.json" ] && command -v npm >/dev/null 2>&1 && 
 fi
 
 echo
-echo "下一步：完全退出并重开 WorkBuddy，技能列表才刷新。"
+echo "=== hook 注册体检（换机/升级后必做）==="
+# settings.json 不随账号同步，官方跨设备迁移也不导入全局配置；
+# 3 条 my-project-card hook 必须重新挂，否则技能装回来了也不执行。
+REG="$TARGET/my-project-card/scripts/register_hooks.py"
+PYBIN=""
+for c in "$HOME/.workbuddy/binaries/python/versions/3.13.12/python.exe" python3 python py; do
+  if command -v "$c" >/dev/null 2>&1 || [ -x "$c" ]; then PYBIN="$c"; break; fi
+done
+if [ -f "$REG" ] && [ -n "$PYBIN" ]; then
+  if [ "$DRY" = "1" ]; then
+    echo "  [演练] 将执行: register_hooks.py --check"
+  else
+    "$PYBIN" "$REG" --python "$PYBIN" 2>&1 | sed 's/^/  /'
+  fi
+else
+  echo "  ⚠ 没找到 register_hooks.py 或 python，请手动重挂 3 条 hook（见 换机清单.md）"
+fi
+
+echo
+echo "下一步：完全退出并重开 WorkBuddy，技能列表与 hooks 才刷新。"
 [ -d "$BACKUP" ] && echo "旧版备份: $BACKUP"

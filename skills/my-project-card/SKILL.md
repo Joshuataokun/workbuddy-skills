@@ -2,12 +2,12 @@
 name: my-project-card
 display_name: 我的项目卡片
 display_name_en: My Project Card
-description: 项目空间卡片（用户口语：空间卡片、技能卡片、项目卡、状态板）。一个工作空间或一个长期项目建一张卡，记目标、口径、已排除方案、进度、待办和踩过的坑；每条工作线一本分册，多个会话同时干活不会互相覆盖。用户说"更新空间技能卡片""更新空间卡片""更新卡片""卡里记一下""记到卡片""读卡""接着上次""上次做到哪了""继续上次的活""重开会话接着干""新会话继续""这个空间干到哪了""开个分册"时使用。每轮收尾自动补卡、按白名单清中间产物和测试文件、把可复用成果登记到公共区；用户说"收敛""收尾""清理中间产物""清垃圾""空间整理""交接""读交接"时同样走这套收尾。不用每次单独说一句更新卡片。用户说"压缩记忆""记忆体检""记忆预算""整理记忆"时做只读体检，出带编号的待整合清单（只出提案、不自动删，细则见 references/memory-budget.md）；会话启动时记忆超 80% 会自动提示。这是往项目卡里写记录和做空间收尾，不是修改技能文件，也不是压缩上下文。
-description_zh: 项目空间卡片（用户口语：空间卡片、技能卡片、项目卡、状态板）。一个工作空间或一个长期项目建一张卡，记目标、口径、已排除方案、进度、待办和踩过的坑；每条工作线一本分册，多个会话同时干活不会互相覆盖。用户说"更新空间技能卡片""更新空间卡片""更新卡片""卡里记一下""记到卡片""读卡""接着上次""上次做到哪了""继续上次的活""重开会话接着干""新会话继续""这个空间干到哪了""开个分册"时使用。每轮收尾自动补卡、按白名单清中间产物和测试文件、把可复用成果登记到公共区；用户说"收敛""收尾""清理中间产物""清垃圾""空间整理""交接""读交接"时同样走这套收尾。不用每次单独说一句更新卡片。用户说"压缩记忆""记忆体检""记忆预算""整理记忆"时做只读体检，出带编号的待整合清单（只出提案、不自动删，细则见 references/memory-budget.md）；会话启动时记忆超 80% 会自动提示。这是往项目卡里写记录和做空间收尾，不是修改技能文件，也不是压缩上下文。
-description_en: Project-space card for one workspace or long-running project - goal, constraints, rejected approaches, progress, todo, pitfalls; one sub-card per workstream so concurrent sessions never overwrite each other. Use when the user says update the space card, note it on the card, read the card, continue from last time, resume in a fresh session, or create a sub-card. Each turn a Stop guard prompts a card update, cleans this turn's intermediate artifacts from a narrow allowlist, and registers reusable outputs into a shared area - no need to ask every time. Also triggered by converge, wrap up, clean junk, handoff, compress memory, memory audit or tidy memory - the last three run a read-only MEMORY.md budget check that emits numbered consolidation proposals and never deletes automatically, see references/memory-budget.md. This writes card records and does workspace wrap-up; it does not modify skill files or compact context.
-version: 2.3.0
+description: 项目空间卡片（用户口语：空间卡片、技能卡片、项目卡、状态板）。一个工作空间或一个长期项目建一张卡，记目标、口径、已排除方案、进度、待办和踩过的坑；每条工作线一本分册，多个会话同时干活不会互相覆盖。用户说"更新空间技能卡片""更新空间卡片""更新卡片""卡里记一下""记到卡片""读卡""接着上次""上次做到哪了""继续上次的活""重开会话接着干""新会话继续""这个空间干到哪了""开个分册"时使用。每轮收尾自动补卡、按白名单清中间产物和测试文件、把可复用成果登记到公共区；用户说"收敛""收尾""清理中间产物""清垃圾""空间整理""交接""读交接"时同样走这套收尾。不用每次单独说一句更新卡片。用户说"压缩记忆""记忆体检""记忆预算""整理记忆"时做只读体检，出带编号的待整合清单（只出提案、不自动删，细则见 references/memory-budget.md）；会话启动时记忆超 80% 会自动提示。遇到困难、反复踩坑、把握度低时按 research-trigger.md 主动联网与 GitHub 调研，每轮末尾写自评块；会话开头由 SessionStart 注入规则与上次待查项。这是往项目卡里写记录和做空间收尾，不是修改技能文件，也不是压缩上下文。
+description_zh: 项目空间卡片（用户口语：空间卡片、技能卡片、项目卡、状态板）。一个工作空间或一个长期项目建一张卡，记目标、口径、已排除方案、进度、待办和踩过的坑；每条工作线一本分册，多个会话同时干活不会互相覆盖。用户说"更新空间技能卡片""更新空间卡片""更新卡片""卡里记一下""记到卡片""读卡""接着上次""上次做到哪了""继续上次的活""重开会话接着干""新会话继续""这个空间干到哪了""开个分册"时使用。每轮收尾自动补卡、按白名单清中间产物和测试文件、把可复用成果登记到公共区；用户说"收敛""收尾""清理中间产物""清垃圾""空间整理""交接""读交接"时同样走这套收尾。不用每次单独说一句更新卡片。用户说"压缩记忆""记忆体检""记忆预算""整理记忆"时做只读体检，出带编号的待整合清单（只出提案、不自动删，细则见 references/memory-budget.md）；会话启动时记忆超 80% 会自动提示。遇到困难、反复踩坑、把握度低时按 research-trigger.md 主动联网与 GitHub 调研，每轮末尾写自评块；会话开头由 SessionStart 注入规则与上次待查项。这是往项目卡里写记录和做空间收尾，不是修改技能文件，也不是压缩上下文。
+description_en: Project-space card for one workspace or long-running project - goal, constraints, rejected approaches, progress, todo, pitfalls; one sub-card per workstream so concurrent sessions never overwrite each other. Use when the user says update the space card, note it on the card, read the card, continue from last time, resume in a fresh session, or create a sub-card. Each turn a Stop guard prompts a card update, cleans this turn's intermediate artifacts from a narrow allowlist, and registers reusable outputs into a shared area - no need to ask every time. Also triggered by converge, wrap up, clean junk, handoff, compress memory, memory audit or tidy memory - those run a read-only MEMORY.md budget check, see references/memory-budget.md. When stuck, repeated failures or low confidence, a SessionStart-injected rule requires a visible self-assessment block and proactive web/GitHub research, see research-trigger.md. Writes card records and does workspace wrap-up; does not modify skill files or compact context.
+version: 2.4.0
 author: Joshuataokun
-tags: 项目卡片,空间卡片,技能卡片,项目卡,状态板,主卡,分册,接着上次,跨会话,多会话,进度延续,工作面,踩过的坑,收敛,收尾,清理中间产物,交接,公共区,压缩记忆,记忆体检,记忆预算
+tags: 项目卡片,空间卡片,技能卡片,项目卡,状态板,主卡,分册,接着上次,跨会话,多会话,进度延续,工作面,踩过的坑,收敛,收尾,清理中间产物,交接,公共区,压缩记忆,记忆体检,记忆预算,主动调研,自评,换机恢复
 ---
 
 # 我的项目卡片
@@ -190,3 +190,17 @@ python $CARD audit --slug poker-game
 - **用户级 MEMORY.md 全空间共用，只读体检**；`apply --scope user` 一律拒绝，只有空间级允许 apply。
 - 不做日志归档、不按年龄淘汰条目、不把 MEMORY.md 改成索引分层、不自动压缩上下文。
 - 命令速查、判据、护栏与出处见 `references/memory-budget.md`（唯一主本）。
+
+## 十、困难与反复踩坑时主动调研（v2.4.0，只提示不阻断）
+
+再先进的大模型也有局限，网络与 GitHub 开源社区的内容是无限的；模型天然不会主动给自己加检查步骤。
+所以把「遇到困难先去查」做成**可见动作**，而不是一句靠自觉的话。
+
+- 每轮回复末尾写 `【自评】收敛=是/否 把握度=0.xx 理由=一句`（纯问答轮可省略）。
+- `收敛=否` 或 `把握度 < 0.7` → 下一轮先联网／GitHub 查，再答；不硬试第 3 次。
+- 三类方向全覆盖：现成解法看上游 issue／官方文档；选型看仓库活跃度；方法论看一手资料且关键结论换词再搜两次。
+- **当场查、当场用、不沉淀**；查不到如实说，不拿通用知识冒充。
+- 规则主本 `references/research-trigger.md`（唯一主本），**同一份同时放资料库**（云端、随账号）。
+- 机制：`SessionStart` 的 `pitfall_inject.py` 注入规则摘要＋上次待查项；`Stop` 的 `wrap_cleanup.py` 静默读本轮自评、低把握度写 `<空间>/.workbuddy/research-pending.json`（7 天过期），下次会话读出后清除。**stdout 永远为空、不拦截收工**。
+- **换机／升级**：规则内容随账号与 GitHub 仓库；本机 hook 注册不随账号，跑一次 `bash restore.sh`（自动调 `register_hooks.py`）再重启 WorkBuddy。3 条 hook 与 tdrive 分工见仓库《换机清单.md》。
+- hook 关键路径**不读资料库 API**：插件脚本带版本哈希，软件升级后路径会变，所以只读本机副本。

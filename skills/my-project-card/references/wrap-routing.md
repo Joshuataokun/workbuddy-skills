@@ -14,6 +14,7 @@
 | 压缩／重开瞬间的会话态（做到哪 / 下一步 / 未决口头事项） | 空间 `.workbuddy/HANDOVER.md`（≤1500 字符，**结论/坑/文件只留指针**） | `handoff.py save` | 用户说「交接」/ 阶段边界 |
 | 下载的工具、可复用的对话成果 | `~/.workbuddy/shared/`（可执行工具放 `~/.workbuddy/bin/`），登记 `~/.workbuddy/shared/INDEX.md`；卡片「关键位置」只留指针 | 助手收尾时判定并搬 | 出现可复用产物时，一次就够 |
 | MEMORY.md 预算状态与待整合候选 | **不写进任何记忆**；只读清单走 stdout／`--out`，变更报告写 `<空间>/.workbuddy/archive/memory-变更报告.md` | `memory_check.py check` / `apply` | 超 80% 时 SessionStart 提示；apply 必须逐条点头 |
+| 困难／反复踩坑时的自评与待查项 | 规则主本 `references/research-trigger.md` ＋资料库同名云端文档（随账号）；状态 `<空间>/.workbuddy/research-pending.json` | `pitfall_inject.py`（注入）／`wrap_cleanup.py`（静默记录） | 每轮末尾自评；低把握度下次会话回注 |
 
 **HANDOVER 是会话级快照，不是长期状态**：长期状态仍只写卡片，HANDOVER 独有的只有「目标 / 未决 / 下一步」三样。全文路径由 `~/.workbuddy/handoff-active.json` 记录，SessionStart 只注入 ≤220 字符摘要（细则见 `references/handoff-guide.md`）。
 

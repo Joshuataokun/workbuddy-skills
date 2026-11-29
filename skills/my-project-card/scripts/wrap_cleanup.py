@@ -286,6 +286,23 @@ def main() -> None:
     tp = inp.get("transcript_path") or ""
     if no_go(cwd) or not tp or not os.path.isfile(tp):
         return
+
+    # ---- 方案 B：静默读取本轮自评，低把握度写状态（不拦截、stdout 仍为空）----
+    # 独立于清理逻辑的早退分支：没有垃圾候选、首次 dry-run 时也要能记下「上次没收敛」。
+    try:
+        import research_state
+        a = research_state.parse_self_assessment(tp)
+        if research_state.is_low(a):
+            research_state.write_pending(cwd, {
+                "converged": a.get("converged"),
+                "confidence": a.get("confidence"),
+                "reason": a.get("reason", ""),
+            })
+            log({"k": "research-pending", "cwd": cwd,
+                 "confidence": a.get("confidence"), "converged": a.get("converged")})
+    except Exception:
+        pass  # fail-open：状态记录失败绝不影响清理与收工
+
     try:
         since = turn_start_seconds(tp)
         if since is None:

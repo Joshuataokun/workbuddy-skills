@@ -1,7 +1,7 @@
 {
-  "synced_at": "2026-11-29 16:47:51",
+  "synced_at": "2026-11-29 19:15:01",
   "skills_count": 7,
-  "total_bytes": 1243343,
+  "total_bytes": 1271228,
   "skills": [
     {
       "dir": "c-drive-cleaner",
@@ -27,9 +27,9 @@
     {
       "dir": "my-project-card",
       "source": "local",
-      "files": 16,
-      "bytes": 168372,
-      "sha256_of_manifest": "a1b7a60cb74e3065"
+      "files": 20,
+      "bytes": 196257,
+      "sha256_of_manifest": "3b340984b17ebbe2"
     },
     {
       "dir": "prompt-rewrite-guard",
