@@ -34,6 +34,7 @@ try:
     n_bud = 0
     n_rule = 0
     n_pending = 0
+    n_goal = 0
 
     # ---- 1. 坑提醒 ----
     if os.path.isfile(IDX):
@@ -134,7 +135,7 @@ try:
     # 换机/升级后可能只装回部分脚本，这里在会话开头确定性提示一次（不阻断）。
     try:
         here = os.path.dirname(os.path.abspath(__file__))
-        gone = [n for n in ("stop_guard.py", "wrap_cleanup.py")
+        gone = [n for n in ("stop_guard.py", "wrap_cleanup.py", "goal_check.py")
                 if not os.path.isfile(os.path.join(here, n))]
         if gone:
             parts.append("<hook-scripts-missing>\n缺失：%s。"
@@ -142,6 +143,19 @@ try:
                          "</hook-scripts-missing>" % "、".join(gone))
     except Exception:
         pass
+
+    # ---- 4c. 目标锁状态（2.5.0：只读注入，不清状态；五轮提醒由 Stop 累计）----
+    try:
+        here = os.path.dirname(os.path.abspath(__file__))
+        if here not in sys.path:
+            sys.path.insert(0, here)
+        import goal_state
+        gs_text = goal_state.inject_text(goal_state.load(os.getcwd()))
+        if gs_text:
+            parts.append(gs_text)
+            n_goal = 1
+    except Exception:
+        pass  # 静默：目标锁是增强项，失败不阻塞坑提醒
 
     # ---- 5. 上次未收敛的待查项（方案 B 状态回注，读出即清）----
     try:
@@ -171,9 +185,9 @@ try:
         if os.path.isfile(LOG) and os.path.getsize(LOG) > 20000:
             os.remove(LOG)
         with io.open(LOG, "a", encoding="utf-8") as f:
-            f.write("%s injected=%d handoff=%d budget=%d rule=%d pending=%d\n" % (
+            f.write("%s injected=%d handoff=%d budget=%d rule=%d pending=%d goal=%d\n" % (
                 datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
-                n_pit, n_hand, n_bud, n_rule, n_pending))
+                n_pit, n_hand, n_bud, n_rule, n_pending, n_goal))
     except Exception:
         pass
 except Exception:

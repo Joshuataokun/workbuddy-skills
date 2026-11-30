@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""换机／软件升级后，幂等重挂 my-project-card 的 3 条全局 hook。
+"""换机／软件升级后，幂等重挂 my-project-card 的 4 条全局 hook。
 
 背景（2026-11-29 实测）：settings.json 是本机用户级配置，不随账号同步，
 官方跨设备迁移也明确不导入全局配置；技能文件虽在 GitHub 仓库可 clone，
@@ -38,6 +38,8 @@ HOOKS = [
      "项目卡片强制收尾：本轮改了文件却没写卡时拦一次，补卡后放行（fail-open）"),
     ("Stop", "wrap_cleanup.py",
      "收尾清理：按白名单清本轮新建中间产物 ＋ 静默记录本轮自评（fail-open）"),
+    ("Stop", "goal_check.py",
+     "目标对齐：静默累计轮数、记录用户纠正与未验收声称，满五轮由 SessionStart 提醒复述目标（只提示不阻断）"),
 ]
 
 
@@ -48,7 +50,7 @@ def find_python(explicit: str = "") -> str:
 
 
 def main() -> int:
-    ap = argparse.ArgumentParser(description="幂等重挂 my-project-card 的 3 条 hook")
+    ap = argparse.ArgumentParser(description="幂等重挂 my-project-card 的 4 条 hook")
     ap.add_argument("--python", default="", help="hook 命令要用的 python 绝对路径")
     ap.add_argument("--check", action="store_true", help="只读体检，不改文件")
     a = ap.parse_args()
@@ -84,7 +86,7 @@ def main() -> int:
         print("缺失 %d 条（--check 只读，未改文件）" % len(missing))
         return 0
     if not missing:
-        print("3 条 hook 都齐全，无需改动。")
+        print("4 条 hook 都齐全，无需改动。")
         return 0
 
     dry = os.environ.get("DRY_RUN") == "1"

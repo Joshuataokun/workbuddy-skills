@@ -137,7 +137,7 @@ print("[6] register_hooks 只读体检")
 r4 = subprocess.run([sys.executable, os.path.join(SCRIPTS, "register_hooks.py"), "--check"],
                     capture_output=True, text=True, encoding="utf-8")
 chk("--check exit=0", r4.returncode == 0, r4.stderr[:120])
-chk("--check 报告 3 条齐全", "缺失 0 条" in r4.stdout, r4.stdout[:200])
+chk("--check 报告 4 条齐全", "缺失 0 条" in r4.stdout, r4.stdout[:200])
 
 print("\n结果：%d 通过 / %d 失败" % (PASS, FAIL))
 print("临时目录：%s" % BASE)
