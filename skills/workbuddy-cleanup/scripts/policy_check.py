@@ -19,7 +19,7 @@ REMOVED_KEYS = ("noDbWrite", "maxDirMB")
 NEGATION = ("已移除", "不再有", "已废弃", "已删除该字段", "无该键", "已取消", "已无")
 
 # 版本口径：技能当前版本。出现旧版本字样且非历史沿革说明即漂移。
-CURRENT_VERSION = "v9.5.1"
+CURRENT_VERSION = "v9.5.2"
 STALE_VERSIONS = ("v9.3", "v9.4")
 HISTORY_OK = ("前身", "历史", "由定时任务", "相对 v9", "升级", "转化", "留档", "遗留", "备份")
 

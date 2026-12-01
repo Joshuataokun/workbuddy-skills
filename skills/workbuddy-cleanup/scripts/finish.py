@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""v9.5.1 分阶段续跑 finish.py
+"""v9.5.2 分阶段续跑 finish.py
 
 背景：resume.py 用「一个全局预算」，隔离区释放阶段耗光预算后会把
 retention / spaces 两个阶段一并跳过，导致连续多轮卡在 release。
@@ -15,6 +15,7 @@ retention / spaces 两个阶段一并跳过，导致连续多轮卡在 release�
       WB_CLEAN_DRYRUN=1 时 cache 阶段只复核不删（首轮零删除）
 v9.5：补齐第一类自动动作 cache 阶段，result.json 由 do_cache 产出。
 v9.5.1：修 nearest_days_left 空值导致的 finalize 崩溃。
+v9.5.2：V2 改为只判活空间目录消失，体积波动只记录不误报。
 """
 import os, json, time, sys, shutil, re, datetime, collections, sqlite3
 
@@ -630,19 +631,39 @@ def do_finalize():
                "planned_MB": round(sum(i["size"] for i in cache_plan) / MB, 2)}
 
     # V2 空间目录集合与体积（除 2.7 已移入项）
+    #   v9.5.2：只判「活空间目录是否消失」。活空间体积本来就在波动（应用/服务
+    #   读写、日志轮转），实测同一目录 3 分钟内 +1213B → -2523B，按体积差判定
+    #   必然误报。体积增减只记录、报告单列；部分文件被删由 V7「删除对象 100%
+    #   落在四类清单内」证明，整目录消失才判 FAIL。
     moved_dirs = set()
     if phases["spaces"]:
         moved_dirs = {m["dir"] for m in phases["spaces"].get("moved", [])}
     v2 = []
+    v2_shrunk = []      # 体积减少 → 只记录（活空间自然波动）
+    v2_grown = []       # 体积增长 → 只记录（应用自身写入）
+    v2_missing = []     # 扫描时存在、现在不存在且未被 2.7 移走 → FAIL
     for row in S["inventory"]:
         p = row["path"]
         if row["dir"] in moved_dirs:
             v2.append({"dir": row["dir"], "exempt": True})
             continue
         b = X.dir_stat(p)[0] if os.path.isdir(p) else None
-        v2.append({"dir": row["dir"], "before": row["bytes"], "after": b,
-                   "diff": (b - row["bytes"]) if b is not None else None})
-    V["V2"] = {"ok": all(x.get("exempt") or x.get("diff") == 0 for x in v2), "items": v2}
+        diff = (b - row["bytes"]) if b is not None else None
+        v2.append({"dir": row["dir"], "before": row["bytes"], "after": b, "diff": diff})
+        if b is None:
+            v2_missing.append(row["dir"])
+        elif diff is not None and diff < 0:
+            v2_shrunk.append({"dir": row["dir"], "diff": diff})
+        elif diff:
+            v2_grown.append({"dir": row["dir"], "grown": diff})
+    v2_ok = not v2_missing
+    V["V2"] = {"ok": v2_ok, "state": "OK" if v2_ok else "FAIL",
+               "missing": v2_missing,
+               "grown_by_app": v2_grown, "shrunk_by_app": v2_shrunk,
+               "grown_bytes_total": sum(x["grown"] for x in v2_grown),
+               "shrunk_bytes_total": sum(abs(x["diff"]) for x in v2_shrunk),
+               "note": "活空间体积天然波动，只判目录消失；删除对象由 V7 断言",
+               "items": v2}
 
     # V3 活会话正文逐个存在
     missing = [p for p in base["alive_jsonl_paths"] if not os.path.exists(p)]
@@ -834,7 +855,7 @@ def do_finalize():
     # ---- 1) 运行记录 cleanup-runs\<yyyyMMdd-HHmm>.json（不含会话标题与文件名）----
     run_ts = datetime.datetime.fromtimestamp(time.time()).strftime("%Y%m%d-%H%M")
     record = {"ts": S["ts"], "runAt": run_ts, "finishedAt": now,
-              "policyVersion": "v9.5.1", "status": status,
+              "policyVersion": "v9.5.2", "status": status,
               "durationNote": "跨多轮续跑；单阶段独立预算，详见 phase_*.json",
               "cache": {"planned": len(cache_plan), "planned_MB": cache_MB,
                         "remain": remain, "by_rule": res.get("cache", {}).get("by_rule", {})},
@@ -880,7 +901,7 @@ def do_finalize():
     st = load(STATE)
     st["lastRunAt"] = now
     st["lastStatus"] = status
-    st["lastMode"] = "v9.5.1-full"
+    st["lastMode"] = "v9.5.2-full"
     st["lastRCount"] = S["R_count"]
     st["lastAliveCount"] = S["alive_count"]
     st["lastDeadCount"] = S["dead_count"]
@@ -940,7 +961,7 @@ def do_finalize():
                              "ttlDays": sp.get("ttlDays"),
                              "batch": sp.get("batch"),
                              "dbSync": sp.get("db_sync", {}),
-                             "version": "v9.5.1"}
+                             "version": "v9.5.2"}
     hist = st.get("history", [])
     hist.append({"at": now, "freedMB": cache_MB, "releasedMB": released_MB,
                  "retentionMB": retention_MB, "spaceQuarantineMB": sq_MB,
@@ -986,6 +1007,13 @@ def do_finalize():
                             for k, v in V.items()), flush=True)
     print("  states: " + " ".join("%s=%d" % (k, n) for k, n in V_summary.items()),
           flush=True)
+    g = V.get("V2", {})
+    if g.get("grown_by_app") or g.get("shrunk_by_app"):
+        print("  V2 活空间体积波动（不算越界）: 增长 %d 个 +%d 字节 / 减少 %d 个 -%d 字节" % (
+            len(g.get("grown_by_app") or []), g.get("grown_bytes_total", 0),
+            len(g.get("shrunk_by_app") or []), g.get("shrunk_bytes_total", 0)), flush=True)
+    if g.get("missing"):
+        print("  V2 活空间目录消失（需查）: %s" % g["missing"][:5], flush=True)
     print("  cache=%.2fMB release=%.2fMB retention=%.2fMB sq=%.4fMB" % (
         cache_MB, released_MB, retention_MB, sq_MB), flush=True)
     print("  C_free=%.3fGB E_free=%.3fGB recycle_C=%.2fMB recycle_E=%.2fMB" % (

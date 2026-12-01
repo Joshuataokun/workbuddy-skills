@@ -44,9 +44,13 @@ echo
 echo "完成: $n 个技能"
 echo "已装技能数校验: $(find "$TARGET" -maxdepth 2 -name SKILL.md 2>/dev/null | wc -l) 个 SKILL.md"
 
-if [ -f "$TARGET/html-shot/package.json" ] && command -v npm >/dev/null 2>&1 && [ "$DRY" != "1" ]; then
-  echo "安装 html-shot 依赖..."
-  ( cd "$TARGET/html-shot" && npm install --omit=dev --no-audit --no-fund >/dev/null 2>&1 && echo "  完成" ) || echo "  npm install 失败，需手动处理"
+if command -v npm >/dev/null 2>&1 && [ "$DRY" != "1" ]; then
+  for pkg in "$TARGET"/*/package.json; do
+    [ -f "$pkg" ] || continue
+    d="$(dirname "$pkg")"
+    echo "安装 $(basename "$d") 依赖..."
+    ( cd "$d" && npm install --omit=dev --no-audit --no-fund >/dev/null 2>&1 && echo "  完成" ) || echo "  npm install 失败，需手动处理"
+  done
 fi
 
 echo

@@ -38,7 +38,7 @@ bash restore.sh            # 加 DRY_RUN=1 可先演练
 
 ```bash
 cd <目标目录>
-find . -name SKILL.md | wc -l     # 应为 8
+find . -name SKILL.md | wc -l     # 应为 7（与 manifest.json 的 skills_count 一致）
 ```
 
 再抽 2 个技能对照 `manifest.json` 里的 `bytes` 字段，字节数必须一致。
@@ -47,7 +47,6 @@ find . -name SKILL.md | wc -l     # 应为 8
 
 | 技能 | 依赖 | 命令 |
 |---|---|---|
-| html-shot | Node.js | `cd ~/.workbuddy/skills/html-shot && npm install --omit=dev` |
 | chinese-punctuation-fixer | Python 3 | 无需安装，脚本用标准库 |
 
 `node_modules` 不在仓库里（48 MB，靠 npm 重建）。没有 Node 时该技能能加载但无法执行，要如实告诉用户。
@@ -71,12 +70,14 @@ find . -name SKILL.md | wc -l     # 应为 8
 
 | 路径 | 说明 |
 |---|---|
-| `skills/` | 8 个技能的实际文件（4 本地 + 4 市场） |
+| `skills/` | 7 个技能的实际文件（均为本地自建或本地改版，见 manifest.json） |
 | `manifest.json` | 每个技能的名称 / 来源 / 文件数 / 字节数 / SKILL.md 指纹 |
 | `restore.sh` | bash 恢复（macOS / Linux / Git Bash） |
 | `restore-skills.ps1` + `RESTORE.bat` | Windows 双击恢复 |
 | `backup-skills.ps1` + `BACKUP.bat` | 重新打包本机技能 |
 | `README.md` | 给人看的说明 |
+| `换机清单.md` | 一次恢复清单：技能/hook/记忆/卡片/密钥各走哪条路 |
+| `verify_sync.py` | 换机后校验本机技能与 manifest 逐文件一致 |
 
 ## 备用：推送授权失效时
 
@@ -94,6 +95,6 @@ git -c credential.helper= -c http.extraheader="AUTHORIZATION: basic $AUTH" push 
 
 ## 已知边界
 
-- 市场技能（find-skills / ppt-generator / multi-search-plus / wps-office-suite）换机通常会自己回来；仓库里仍存了一份作为兜底。
-- 用户自建的 4 个技能**不会**自己回来，必须走本流程。
+- 仓库里 7 个技能全部是本地自建或本地改版（manifest 里 `source=local`），**都不会**自己回来，必须走本流程。
+- 若某技能目录里有 `package.json`（如特殊情况引入了 npm 依赖），`restore.sh` 会自动 `npm install --omit=dev`；没有 Node 时该技能能加载但不能执行，要如实告诉用户。
 - 恢复后技能能用，但"用户偏好"这类记忆不在本仓库（那是另一套 memory 体系）。
