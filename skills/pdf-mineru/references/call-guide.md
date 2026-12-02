@@ -1,0 +1,54 @@
+# MinerU 调用详解（实测 2026-12-02）
+
+## 命令参数（官方源码核实）
+
+`mineru-kit parse` 的完整参数（`typer.Option` 定义）：
+- `inputs`：输入文件或目录（位置参数）
+- `-o` / `--output`：输出路径，必填
+- `-p` / `--pages`：页码范围，如 `1-5,8`、`r3-r1`（倒数）、`all`；默认 all
+- `-f` / `--format`：`markdown` | `middle_json` | `zip`；默认 markdown
+- `-v` / `--verbose`：详细输出
+- `--tier`：`flash` | `basic` | `standard` | `advanced`；PDF/image 不传时默认 standard
+- `--remote` / `--remote-url` / `--api-key`：远程模式（**涉密件禁用**）
+- `--ocr-mode`：`auto` | `txt` | `ocr`
+- `--disable-image-analysis`
+
+`models` 子命令：
+- `models download --tier standard --vlm-engine llama-cpp --source modelscope -v`
+- `models verify --tier standard`
+- `models show`（打印配置来源、有效后端、每档仓库就绪状态）
+
+`standard` 档只需两个仓库：`MinerU-4_models_onnx`（0.80G）+ `MinerU2.5-Pro-2605-1.2B-GGUF`（1.16G）。**不要再单独下 basic**——standard 已含 onnx 小模型。
+
+## 三件套结构
+
+zip 包内（单文件 zip 模式）：
+- `markdown.md` —— 正文，带标题层级；**无页码**
+- `middle_json.json` —— 逐块 `page_idx`（0 基）+ `bbox`，核对脚本用它
+- `structured_content.json` —— 结构化内容
+- `images/` —— 图片素材（有图时）
+
+## 实测基线（JX 鱼道真实文件）
+
+| 文件 | 页数 | 耗时 | 结果 |
+|---|---|---|---|
+| 招标文件（文本型） | 前 3 页 | 11.2 秒/页 | 标题/目录/页码完整还原 |
+| 包2支护标合同清单（扫描件） | 3 页 | 28.6 秒 | 10 个表格块完整（编号/项目/单位/数量/单价/合价/备注） |
+| 同上，关键金额核对 | — | — | 12800.00 / 2050650.00 / 387100.00 均命中第 2 页，未命中 0/3 |
+
+结论：standard 档在 RTX 4060 Laptop 8G（Vulkan/CPU 推理）可用；本机 Windows 轮子只有 `ggml-cpu.dll` + `ggml-vulkan.dll`，无 CUDA，**不要装 torch/CUDA**（会白装 120MB CPU 版 torch）。
+
+## 五个坑（都踩过或上游已证）
+
+1. **代理**：本机 `HTTP_PROXY=127.0.0.1:10808`，但 `NO_PROXY` 默认不含 modelscope/tuna → 查索引报 `No matching distribution found`。把 `modelscope.cn`、`pypi.tuna.tsinghua.edu.cn` 加进 `NO_PROXY`（装包同理）。
+2. **BOM**：配置必须用 `[IO.File]::WriteAllText($path,$text,(New-Object System.Text.UTF8Encoding($false)))` 写无 BOM；`Set-Content -Encoding UTF8` 在 PS 5.1 带 BOM（前 3 字节 `239,187,191`），mineru 以 `open(encoding="utf-8")` 读后首键变 `\ufeffmodel`，整段配置静默失效。判据：前 3 字节 = `109,111,100`。
+3. **控制台乱码**：`chcp 65001` + `$env:PYTHONIOENCODING='utf-8'`，两者都要。
+4. **后台任务 120 秒硬超时**：模型下载/大文件解析**不要**放后台，两次都在 2 分 01 秒被杀；改前台 + 10 分钟超时。中断留下半截文件可续下（provider 按 `.mineru_complete` 判断），完成后 `models verify` 确认。
+5. **`Add-Type` 被安全策略拦**：查 zip 内容用 Python 标准库 `zipfile`，不要用 `Add-Type -AssemblyName System.IO.Compression.FileSystem`。
+
+## 其它已知边界
+
+- `mineru parse`（非 kit）是 doclib 服务客户端：默认前 10 页、只出 .md，需 `mineru server start`。当主力会同时踩三个坑。
+- Office/EPUB/HTML 等非 PDF/image 输入走 `flash` 整篇解析，显式传 `--tier` 会报错。
+- 显存不足退 `--tier basic`；仍不行用 `-p` 分页跑后拼接。
+- 目录输入只展开一层、不递归；同名输出冲突会整批报错。

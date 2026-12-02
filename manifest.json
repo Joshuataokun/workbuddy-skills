@@ -1,7 +1,7 @@
 {
-  "synced_at": "2026-12-01 11:19:33",
-  "skills_count": 7,
-  "total_bytes": 1298468,
+  "synced_at": "2026-12-02 15:01:13",
+  "skills_count": 8,
+  "total_bytes": 1318541,
   "skills": [
     {
       "dir": "c-drive-cleaner",
@@ -30,6 +30,13 @@
       "files": 24,
       "bytes": 221106,
       "sha256_of_manifest": "43a1ffd28a4059b8"
+    },
+    {
+      "dir": "pdf-mineru",
+      "source": "local",
+      "files": 4,
+      "bytes": 20073,
+      "sha256_of_manifest": "a6ddd76848abe902"
     },
     {
       "dir": "prompt-rewrite-guard",
