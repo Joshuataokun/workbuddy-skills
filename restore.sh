@@ -73,5 +73,15 @@ else
 fi
 
 echo
+echo "=== pdf-mineru 提示（技能文件已恢复，本体需另装）==="
+if [ -f "$TARGET/pdf-mineru/references/install.md" ]; then
+  echo "  MinerU 程序 + 模型不在仓库里（约 3.5 GB），换机后按 install.md 重装："
+  echo "  $TARGET/pdf-mineru/references/install.md"
+  echo "  核验: Test-Path E:\\AI\\mineru\\venv\\Scripts\\mineru-kit.exe（PS 里执行）"
+else
+  echo "  ⚠ 未找到 pdf-mineru/references/install.md，换机清单.md 里有说明"
+fi
+
+echo
 echo "下一步：完全退出并重开 WorkBuddy，技能列表与 hooks 才刷新。"
 [ -d "$BACKUP" ] && echo "旧版备份: $BACKUP"

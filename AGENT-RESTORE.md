@@ -38,7 +38,7 @@ bash restore.sh            # 加 DRY_RUN=1 可先演练
 
 ```bash
 cd <目标目录>
-find . -name SKILL.md | wc -l     # 应为 7（与 manifest.json 的 skills_count 一致）
+find . -name SKILL.md | wc -l     # 应为 8（与 manifest.json 的 skills_count 一致）
 ```
 
 再抽 2 个技能对照 `manifest.json` 里的 `bytes` 字段，字节数必须一致。
@@ -70,7 +70,7 @@ find . -name SKILL.md | wc -l     # 应为 7（与 manifest.json 的 skills_coun
 
 | 路径 | 说明 |
 |---|---|
-| `skills/` | 7 个技能的实际文件（均为本地自建或本地改版，见 manifest.json） |
+| `skills/` | 8 个技能的实际文件（均为本地自建或本地改版，见 manifest.json） |
 | `manifest.json` | 每个技能的名称 / 来源 / 文件数 / 字节数 / SKILL.md 指纹 |
 | `restore.sh` | bash 恢复（macOS / Linux / Git Bash） |
 | `restore-skills.ps1` + `RESTORE.bat` | Windows 双击恢复 |
@@ -95,6 +95,6 @@ git -c credential.helper= -c http.extraheader="AUTHORIZATION: basic $AUTH" push 
 
 ## 已知边界
 
-- 仓库里 7 个技能全部是本地自建或本地改版（manifest 里 `source=local`），**都不会**自己回来，必须走本流程。
+- 仓库里 8 个技能全部是本地自建或本地改版（manifest 里 `source=local`），**都不会**自己回来，必须走本流程。
 - 若某技能目录里有 `package.json`（如特殊情况引入了 npm 依赖），`restore.sh` 会自动 `npm install --omit=dev`；没有 Node 时该技能能加载但不能执行，要如实告诉用户。
 - 恢复后技能能用，但"用户偏好"这类记忆不在本仓库（那是另一套 memory 体系）。

@@ -1,7 +1,7 @@
 # 我的 WorkBuddy 技能仓库
 
 **仓库地址**：https://github.com/Joshuataokun/workbuddy-skills
-**内容**：7 个技能（均为本地自建或本地改版，清单见 `manifest.json`）+ 恢复脚本 + 交接说明 + 换机清单
+**内容**：8 个技能（均为本地自建或本地改版，清单见 `manifest.json`）+ 恢复脚本 + 交接说明 + 换机清单
 **更新方式**：`bash sync.sh "本次改了什么"`
 
 ---
@@ -43,7 +43,7 @@ PRUNE=0 bash sync.sh "保留孤儿目录"        # 不删仓库里本机已没�
 
 | 类型 | 换机表现 |
 |---|---|
-| 本仓库 7 个技能（c-drive-cleaner / chinese-punctuation-fixer / de-ai-flavor / my-project-card / prompt-rewrite-guard / tuniu-cli / workbuddy-cleanup） | **都不会自己回来**（manifest 里 `source=local`），必须用本仓库恢复 |
+| 本仓库 8 个技能（c-drive-cleaner / chinese-punctuation-fixer / de-ai-flavor / my-project-card / pdf-mineru / prompt-rewrite-guard / tuniu-cli / workbuddy-cleanup） | **都不会自己回来**（manifest 里 `source=local`），必须用本仓库恢复 |
 | 其它市场技能（若日后装了） | 可能凭市场 ID 自动回来，未实测；仓库不兜底 |
 
 ## 目录
