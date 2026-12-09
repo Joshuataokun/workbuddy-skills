@@ -38,6 +38,21 @@ zip 包内（单文件 zip 模式）：
 
 结论：standard 档在 RTX 4060 Laptop 8G（Vulkan/CPU 推理）可用；本机 Windows 轮子只有 `ggml-cpu.dll` + `ggml-vulkan.dll`，无 CUDA，**不要装 torch/CUDA**（会白装 120MB CPU 版 torch）。
 
+### 4.4.0 升级记录（2026-12-09，本机已升）
+
+从 4.3.0 原地升级到 **4.4.0**：`uv pip install --upgrade 'mineru==4.4.0'`（tuna 源）。
+- 模型仓库、CLI 参数、config 字段、三件套结构**全部未变**，2GB 模型不用重下、调用命令不用改。
+- 唯一硬性变化：`docvortex` 0.7.2 → **0.8.2**（4.4.0 要求 `>=0.8.1,<0.9`）。实测 `--upgrade` 会连带升 16 个包（cryptography/fastapi/huggingface-hub 等），仍**无 torch**、onnxruntime-directml 1.24.4 与 mineru-llama-cpp 0.2.3 不变。
+- 回归（合同清单 3 页）：10 表格块、3 金额均命中第 2 页、`未命中 0/3`、退出码 0；正文 8136 字（4.3.0 为 8133），表格与页码无退化。
+
+**长页分页（4.4.0 新增，默认 auto）**：页面渲染高度 > 3400px 时会切成多页，`page_idx` 指向切分后的页，结果包多出 `pagination/source.pdf` 与 `pagination/plan.json`，可能让金额页码与原件对不上。本机实测样本均为 A4 595×842pt，**不触发**。遇到网页长截图、超长图纸且要做页码核对时，显式关闭：
+
+```powershell
+$env:MINERU_LONG_PAGE_PAGINATION='off'
+```
+
+阈值可改 `MINERU_LONG_PAGE_MAX_HEIGHT_PX`（默认 3400，须 ≥64）。开关源码在 `mineru/parser/pagination.py`。日常合同/招标文件保持默认 auto 即可。
+
 ## 五个坑（都踩过或上游已证）
 
 1. **代理**：本机 `HTTP_PROXY=127.0.0.1:10808`，但 `NO_PROXY` 默认不含 modelscope/tuna → 查索引报 `No matching distribution found`。把 `modelscope.cn`、`pypi.tuna.tsinghua.edu.cn` 加进 `NO_PROXY`（装包同理）。

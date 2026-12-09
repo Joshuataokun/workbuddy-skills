@@ -1,7 +1,7 @@
 ---
 name: c-drive-cleaner
 description: C 盘空间诊断与受控清理技能。当用户问 C 盘空间不足、C 盘满了、清理不动、可用空间没增加、缓存在反复长回来、想查大文件或隐藏占用、想知道哪个软件在吃 C 盘、要看 AppData 占用排行时调用。默认只做只读扫描出报告；清理必须显式预览、二次确认后才执行，且目标路径只认白名单。
-version: 1.1.0
+version: 1.2.0
 ---
 
 # C 盘空间诊断与受控清理
@@ -47,6 +47,9 @@ Set-Location "$env:USERPROFILE\.workbuddy\skills\c-drive-cleaner"
 # 精确核算单目录真实占用（NTFS 分配字节 + 硬链接去重）
 .\measure-space.ps1 -Paths "$env:LOCALAPPDATA\SomeApp"
 
+# 驱动存储多版本分析（只读，报可回收量与每个 oemXX.inf 的保留/删除建议）
+.\scan-driverstore.ps1                    # -SkipSize 跳过体积核算秒出
+
 # 增长基线，下次对比看谁在长
 .\track-growth.ps1 -Mode compare -Record
 ```
@@ -81,6 +84,20 @@ Set-Location "$env:USERPROFILE\.workbuddy\skills\c-drive-cleaner"
 | `VM` 虚拟内存 | PagingFiles 注册表 + pagefile.sys 实际大小 | 普通 |
 | `SA` NTFS 实际占用 | 逻辑大小 / 硬链接去重 / 分配字节 | 普通（慢） |
 
+### ⚠️ 扫描盲区：analyze 的数字是下限不是上限
+
+**2026-12-08 实测：`analyze.ps1` 报「Safe to clean 0.69 GB」，同一台机器实际可回收 18.6 GB。** 差在签名库没覆盖的三处：
+
+| 盲区 | 本机体积 | 为什么没被扫到 |
+|---|---:|---|
+| `System32\DriverStore\FileRepository` 旧驱动包 | 9.69 GB 可回收 | `AD` 类只做 inventory，不报可回收；签名库无此条目 |
+| `ProgramData\NVIDIA Corporation\NVIDIA app\UpdateFramework\ota-artifacts` | 7.84 GB | `MS` 类只覆盖 WPS、ESP-IDF，没有 NVIDIA App |
+| `C:\Windows\System32\SleepStudy` 历史 .etl | 1.09 GB | 完全没有对应类别 |
+
+**出清单前必须补跑**：`pnputil /enum-drivers`（见 `driverstore-cleanup.md`）、`C:\ProgramData` 与 `C:\Windows` 一级目录逐个核算、SleepStudy 体积（见 `vendor-and-system-caches.md`）。
+
+另一个陷阱：`C:\Windows` 各一级目录相加会超过整盘已用量，因为 System32 里大量文件是 WinSxS 的硬链接，普通递归统计算了两遍。要报真实占用用 `measure-space.ps1`。
+
 ## 清理执行（必须二次确认）
 
 **铁律：先跑预览，把目标路径和大小报给用户，拿到明确同意后才能加 `-ReallyDelete`。用户说"清理一下"不等于同意删除具体路径。**
@@ -111,6 +128,8 @@ Set-Location "$env:USERPROFILE\.workbuddy\skills\c-drive-cleaner"
 3. 不得命中 `protected_roots`（`%APPDATA%`、LocalLow、Programs、Outlook、OneDrive 等 5 条）——只有当路径被白名单**明确列出**时才放行
 4. 路径**任意祖先**不得是 junction 或符号链接（否则删的是别的盘）
 5. 必须真实存在
+
+> 白名单里某条路径报「路径不存在」是正常现象——对应软件已卸载或从未装过（本机 `npm-cache`、`pip\cache`、`cherrystudio-updater` 都属此列）。预览会把它列进「未通过安全检查」，**不是错误，也不用删白名单条目**；软件重装后同一条目会自动重新生效。
 6. 必须出现在白名单 JSON 里（不接受任何临时传入的路径）
 
 第 3 条为什么要开豁免：`%APPDATA%` 整体保护会连带挡住 `Tencent\xwechat\log` 这类合法缓存。不放行就只能二选一——放弃保护或放弃清理。折中做法是「人工审核进白名单的才穿」，`absolute_deny` 兜底。
@@ -143,6 +162,8 @@ Set-Location "$env:USERPROFILE\.workbuddy\skills\c-drive-cleaner"
 两个操作细节：`Dism.exe` 不在 PATH，用 `C:\Windows\System32\Dism.exe`；输出经管道会因 GBK 编码乱码，**直接调用，不要 `| Select-String`**。
 
 WinSxS **绝对不能手动删**（微软官方警告：系统无法启动、无法更新）。
+
+**2026-12-08 复测**：WinSxS 已从 12.05 GB 涨到 **17.56 GB**，DISM 依然清不动（清理日期更新，体积不变）。涨的部分是 Windows 更新累积的新旧组件版本，仍然只能等系统自动清理。
 
 ## 明确不做的事
 
@@ -184,6 +205,8 @@ WinSxS **绝对不能手动删**（微软官方警告：系统无法启动、无
 上游文档原样保留，其中提到的 `cleaners/`、`migrators/` **在本版已移除**，只作判定口径参考，不要照着调用。
 
 - `never-delete.md` — **看着大但不能删的目录清单 + 陌生大目录的判定五问**（最有用，给用户报建议前先读）
+- `driverstore-cleanup.md` — **驱动存储清理**：pnputil 方法、日期排序陷阱、本机各组保留/删除清单
+- `vendor-and-system-caches.md` — **扫描器覆盖不到的大户**：NVIDIA OTA 缓存、SleepStudy、为什么 analyze 报得少
 - `space-accounting-and-regeneration.md` — 占用核算与再生
 - `ai-software-lifecycle.md` — AI 软件生命周期分类口径
 - `unused-and-misc.md` — U / MX 类边界

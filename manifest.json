@@ -1,14 +1,14 @@
 {
-  "synced_at": "2026-12-02 15:01:13",
+  "synced_at": "2026-12-09 17:08:18",
   "skills_count": 8,
-  "total_bytes": 1318541,
+  "total_bytes": 1339041,
   "skills": [
     {
       "dir": "c-drive-cleaner",
       "source": "local",
-      "files": 57,
-      "bytes": 470928,
-      "sha256_of_manifest": "82bcd681f00c1a44"
+      "files": 60,
+      "bytes": 490083,
+      "sha256_of_manifest": "4101bdf269e5b108"
     },
     {
       "dir": "chinese-punctuation-fixer",
@@ -35,8 +35,8 @@
       "dir": "pdf-mineru",
       "source": "local",
       "files": 4,
-      "bytes": 20073,
-      "sha256_of_manifest": "a6ddd76848abe902"
+      "bytes": 21418,
+      "sha256_of_manifest": "dd7ba08a81c7b7f1"
     },
     {
       "dir": "prompt-rewrite-guard",
