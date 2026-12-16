@@ -1,7 +1,7 @@
 ---
 name: pdf-mineru
 description: 用本机 MinerU 把 PDF/扫描件/图片解析成可核对的 Markdown + 结构化 JSON（含页码、表格、图片）。当用户要「解析/识别/提取/读取 PDF、合同、招标文件、投标文件、扫描件、报价清单、图纸文字」，或要「把 PDF 转 markdown、提取表格、提取关键数字、核对金额/运距/合计、页码追溯」时使用。核心特点：全程本地不上传（涉密合同安全）、standard 档还原表格行列与阅读顺序、每个内容块带 page_idx 可定位页码、附核对脚本按关键数字反查页码。区别于 workbuddy-pdf（只读/摘要/问答，不产出结构化 JSON）、TextIn xParse（云端）；凡是要「产出可交叉核对的解析结果」就用本技能。触发词：解析PDF、识别PDF、PDF转markdown、提取PDF表格、合同交底核对、投标核对、扫描件识别、页码追溯、关键金额核对、MinerU。不适用：纯 DOCX/HTML 轻量转换、只想问 PDF 某句话（用 workbuddy-pdf）。
-version: 1.1.0
+version: 1.2.0
 author: Joshuataokun
 agent_created: true
 tags: PDF解析,MinerU,合同核对,表格提取,页码追溯,扫描件OCR,本地解析

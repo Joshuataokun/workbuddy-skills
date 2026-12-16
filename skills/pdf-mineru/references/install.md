@@ -29,8 +29,8 @@ New-Item -ItemType Directory -Force $env:MINERU_HOME,'E:\AI\mineru\out' | Out-Nu
 ### 1. 建 venv + 装包
 ```powershell
 uv venv --python $PY311 $VENV
-uv pip install --python $PY --index-url https://pypi.tuna.tsinghua.edu.cn/simple 'mineru==4.4.0' 2>&1 | Tee-Object "$env:MINERU_HOME\install.log"
-& $KIT version          # 期望 MinerU version: 4.4.0
+uv pip install --python $PY --index-url https://pypi.tuna.tsinghua.edu.cn/simple 'mineru==4.4.6' 2>&1 | Tee-Object "$env:MINERU_HOME\install.log"
+& $KIT version          # 期望 MinerU version: 4.4.6
 ```
 实测 118 个包、约 1.5 GB、**不含 torch**。若日志出现 torch，说明源被别的包带进来，记下来。
 

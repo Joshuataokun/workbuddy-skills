@@ -53,6 +53,16 @@ $env:MINERU_LONG_PAGE_PAGINATION='off'
 
 阈值可改 `MINERU_LONG_PAGE_MAX_HEIGHT_PX`（默认 3400，须 ≥64）。开关源码在 `mineru/parser/pagination.py`。日常合同/招标文件保持默认 auto 即可。
 
+### 4.4.6 升级记录（2026-12-16，本机已升）
+
+从 4.4.0 原地升级到 **4.4.6**（跨 4.4.1~4.4.6 共 6 版，全 bugfix+渲染改进，无破坏性变更）：`uv pip install --upgrade 'mineru==4.4.6'`（tuna 源）。
+- 4.4.0 与 4.4.6 的 `registry.py`、`parse.py`、`models.py`、`parser/base.py` **逐字相同** → 2GB 模型、CLI 参数、三件套、核对脚本、config 全部不用动。
+- 唯一硬性变化 `docvortex` 0.8.2 → **0.8.9**（4.4.6 要求 `>=0.8.8,<0.9`）。实测 `--upgrade` 连带升 **18 个包**（含新增 `meteorjson==3.13.0`、gradio 6.33.1、mineru-vl-utils 2.1.0、fastapi 0.168.1 等），仍**无 torch**；onnxruntime-directml 1.24.4 与 mineru-llama-cpp 0.2.3 未变。
+- 这串修复对合同/招标文件有用：字体 Unicode 映射错字（4.4.3/4.4.4）、代码块缩进丢失、长页分页遇异常 PDF 失败（4.4.2）。
+- 4.4.6 新增**小尺寸 PDF 放大**：200DPI 下长边 <1600px 等比放大到 1600px。本机 A4 842pt → 2339px，**不触发**；长页分页开关与 3400px 阈值逐字未变。`MINERU_PDF_MAX_UPSCALE_DPI` / `DOCVORTEX_PDF_MAX_UPSCALE_DPI` 已失效（本机从未用过）。
+- 回归（合同清单 3 页）：正文 8136 字、10 表格块、3 金额均命中第 2 页、`未命中 0/3`、退出码 0，ZIP 1531646 字节与 4.4.0 基线**逐字节一致**。首次解析 43.6 秒属冷启动，复跑推理 20.0 秒（比 4.4.0 的 24.2 秒更快），性能无退化。
+- **新坑**：裸跑 `mineru-kit models verify --tier standard` 不带 `MINERU_HOME` 会读默认 `~/.mineru` 并误报「缺少关键路径」；所有命令先设 `$env:MINERU_HOME='E:\AI\mineru'`。
+
 ## 五个坑（都踩过或上游已证）
 
 1. **代理**：本机 `HTTP_PROXY=127.0.0.1:10808`，但 `NO_PROXY` 默认不含 modelscope/tuna → 查索引报 `No matching distribution found`。把 `modelscope.cn`、`pypi.tuna.tsinghua.edu.cn` 加进 `NO_PROXY`（装包同理）。
