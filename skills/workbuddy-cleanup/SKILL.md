@@ -2,15 +2,15 @@
 name: workbuddy-cleanup
 display_name: WorkBuddy 工作空间体检与到期回收
 display_name_en: WorkBuddy Workspace Health & Retention Cleanup
-description: WorkBuddy 自身工作空间的体检 + 到期自动回收技能（v9.5.3）。当用户说「工作空间体检」「清缓存」「定时清理」「清理缓存」「查占用地图」「工作空间占用」「哪些空间可以清」「清已删空间」「隔离区到期释放」「到期回滚/备份清理」「保留回滚」「改期限」「取消保留」时使用。只自动动四类：白名单缓存、到期隔离批次、到期回滚/备份、严格筛选的已删空间（同盘移隔离区并同步删注册表行）；其余一律只出清单等口令。红线：绝不删活空间、会话正文、projects、命名文件、回收站；数据库仅在已删空间授权范围内删行。区别于 c-drive-cleaner（整机 C 盘清理），本技能只管 .workbuddy 内部。
-description_zh: WorkBuddy 自身工作空间的体检 + 到期自动回收技能（v9.5.3）。四类自动动作：清白名单缓存、释放到期隔离批次、清到期回滚/备份、把严格筛选的已删空间同盘移入隔离区并同步删注册表行。其余只出清单等口令。绝不删会话正文、活空间、命名文件；数据库仅在授权范围内删行。
-description_en: WorkBuddy workspace health check and retention-based cleanup (v9.5.3). Four automatic actions only: whitelisted caches, expired quarantine batches, expired rollback/backup files, and same-drive quarantine of strictly filtered deleted spaces (with authorized registry-row removal). Everything else is report-only until an explicit command. Never touches session bodies, live spaces, or display-name files; DB rows are removed only within the authorized deleted-space scope.
-version: 1.2.3
+description: WorkBuddy 自身工作空间的体检 + 到期自动回收技能（v9.5.4）。当用户说「工作空间体检」「清缓存」「定时清理」「清理缓存」「查占用地图」「工作空间占用」「哪些空间可以清」「清已删空间」「隔离区到期释放」「到期回滚/备份清理」「保留回滚」「改期限」「取消保留」时使用。只自动动四类：白名单缓存、到期隔离批次、到期回滚/备份、严格筛选的已删空间（同盘移隔离区并同步删注册表行）；其余一律只出清单等口令。红线：绝不删活空间、活会话正文、命名文件、回收站；数据库仅在已删空间授权范围内删行。v9.5.4 起用户已取消「已删会话残骸」相关红线，软删会话的 projects 正文/索引经「清已删会话残骸」口令可同盘移入隔离区。区别于 c-drive-cleaner（整机 C 盘清理），本技能只管 .workbuddy 内部。
+description_zh: WorkBuddy 自身工作空间的体检 + 到期自动回收技能（v9.5.4）。四类自动动作：清白名单缓存、释放到期隔离批次、清到期回滚/备份、把严格筛选的已删空间同盘移入隔离区并同步删注册表行。其余只出清单等口令。绝不删活会话正文、活空间、命名文件；数据库仅在授权范围内删行。v9.5.4 起「清已删会话残骸」已解禁，可清理软删会话的正文与索引。
+description_en: WorkBuddy workspace health check and retention-based cleanup (v9.5.4). Four automatic actions only: whitelisted caches, expired quarantine batches, expired rollback/backup files, and same-drive quarantine of strictly filtered deleted spaces (with authorized registry-row removal). Everything else is report-only until an explicit command. Never touches live session bodies, live spaces, or display-name files; DB rows are removed only within the authorized deleted-space scope. Since v9.5.4, soft-deleted session residue can be cleared via the explicit command.
+version: 1.2.4
 author: Joshuataokun
-tags: WorkBuddy,工作空间,清理,缓存,体检,占用地图,隔离区,回滚,备份,清已删空间,保留回滚,改期限,v9.5.3
+tags: WorkBuddy,工作空间,清理,缓存,体检,占用地图,隔离区,回滚,备份,清已删空间,保留回滚,改期限,v9.5.4
 ---
 
-# WorkBuddy 工作空间体检与到期回收（v9.5.3）
+# WorkBuddy 工作空间体检与到期回收（v9.5.4）
 
 ## 中文速览
 
@@ -35,7 +35,9 @@ tags: WorkBuddy,工作空间,清理,缓存,体检,占用地图,隔离区,回滚,
 
 **2.7 的 DB 同步（3a）**：空间移入隔离区成功后，同步删 `workbuddy.db` 的 `workspaces` 表对应行，根治"新建任务下拉残留时间戳"。只删两类路径：本轮成功移走的 + 磁盘源已不存在且隔离区 manifest 的 `from` 能对上的孤儿行。删前字节级备份 DB、事务化、幂等；V6 验收要求减少行数精确等于授权删除数，多删一行即失败。
 
-**红线（一个字节都不许动）**：会话（含已删）、对话正文 `*.jsonl`、`projects\`、`workspace-display-names.json` 原件、附件/上传图、活空间任何文件、有活会话或有显示名的空间目录、隔离区未到期批次、回收站整体、`.workbuddy` 和 `E:\WorkBuddy` 整体递归扫描。`workbuddy.db` 仅在 2.7 DB 同步的授权范围内、经 manifest 交叉验证后删行，其余场景只读。
+**红线（一个字节都不许动）**：**活会话**及其对话正文 `*.jsonl`、`workspace-display-names.json` 原件、附件/上传图、活空间任何文件、有活会话或有显示名的空间目录、隔离区未到期批次、回收站整体、`.workbuddy` 和 `E:\WorkBuddy` 整体递归扫描。`workbuddy.db` 仅在 2.7 DB 同步的授权范围内、经 manifest 交叉验证后删行，其余场景只读。
+
+> **v9.5.4 解禁（用户 2026-12-21 原话「把涉及到的红线给取消掉」）**：原红线里的「会话（含已删）、`projects\`」已取消对**软删会话残骸**的限制。经口令 `清已删会话残骸` 授权后，可清理 `deleted_at IS NOT NULL` 会话对应的 `projects\` 下 `*.jsonl`、5 类索引条目、`workspace\sessions\<sid>` 空目录，一律**同盘移入隔离区**（C 盘根 `C:\Users\Administrator\.cleanup-quarantine`），7 天后由 2.5 到期释放。逐条 SQL 取 id、活会话集合二次判定、路径断言、manifest 与回读校验缺一不可。**活会话正文、活空间的保护不变**；V8 只接受「有授权批次可解释」的 projects 减少量，无法解释的减少仍判 FAIL。
 
 第 2 类例外边界：`workspace\sessions\` 整体是红线，只 `<sid>\` 下 `modify_backup` / `snapfile` / `.modify_backup_meta` 三个具名子目录可删，会话根目录本身不动。
 
@@ -134,7 +136,9 @@ WB_CLEAN_WORKDIR="<工作目录>" python scripts/finish.py finalize
 
 ---
 
-**版本**：1.2.3 / v9.5.3（2026-12-21）。V1 判据区分「活动/占用项」：按冻结清单回读后，剩余项若来自 `skipped_changed`（verify_item 判 changed，如正在写入的日志）或 `failed_items` 里的 `WinError 32`/权限类错误（被进程占用），归为 guarded 不算失败；除此之外仍有剩余才判 FAIL，报告单列「活动/占用项 N 个，下轮再清」。另在 `references/pitfalls.md` 补第 16 条 CRLF 坑（给 Linux 传路径清单必须 LF，且要核对 deleted 数不能只看 failed=0）。回归：单元三用例（活动 OK / 占用 OK / 无法归类 FAIL）+ 真实标准流程接线验证（`status=OK_WITH_SKIPS`、V1✓、零 FAIL）。回滚点 `cleanup-runs/backup-before-v953-20261221/`。
+**版本**：1.2.4 / v9.5.4（2026-12-21）。用户取消「已删会话残骸」相关红线：SKILL.md / spec / report / policy / pitfalls 的红线表述统一改为「活会话正文」，并新增策略段 `deadSessionResidue` 与 `finish.py` V8 的授权解释逻辑（projects 减少须由 `清已删会话残骸` 授权批次的 manifest 解释，无解释的减少仍 FAIL）。口令执行按同盘隔离：C 盘残骸走 `C:\Users\Administrator\.cleanup-quarantine`，目标保持源相对 `.workbuddy` 的结构以便原路恢复；本轮实测移入 80 项 / 284.52MB、零失败、manifest 80 项、12-28 到期。回归：`policy_check.py` 无漂移、五脚本语法 OK、真实标准流程 `status=OK_WITH_SKIPS`（V1–V10 全✓、V11−、零 FAIL）。回滚点 `cleanup-runs/backup-before-deadresidue-20261221/`。
+
+**上一版** 1.2.3 / v9.5.3（2026-12-21）。V1 判据区分「活动/占用项」：按冻结清单回读后，剩余项若来自 `skipped_changed`（verify_item 判 changed，如正在写入的日志）或 `failed_items` 里的 `WinError 32`/权限类错误（被进程占用），归为 guarded 不算失败；除此之外仍有剩余才判 FAIL，报告单列「活动/占用项 N 个，下轮再清」。另在 `references/pitfalls.md` 补第 16 条 CRLF 坑（给 Linux 传路径清单必须 LF，且要核对 deleted 数不能只看 failed=0）。回归：单元三用例（活动 OK / 占用 OK / 无法归类 FAIL）+ 真实标准流程接线验证（`status=OK_WITH_SKIPS`、V1✓、零 FAIL）。回滚点 `cleanup-runs/backup-before-v953-20261221/`。
 
 **上一版** 1.2.2 / v9.5.2（2026-12-01）。V2 判据改为**只判活空间目录是否消失**：活空间体积本来就在波动（应用/服务读写、日志轮转；实测同一目录 3 分钟内 +1213B → −2523B），按体积差判定必然误报。体积增减只记录并在报告单列，整目录消失才判 FAIL；部分文件被删由 V7「删除对象 100% 落在四类清单内」证明。回归：真实数据（含波动）判 OK、注入缺失目录判 FAIL。回滚点 `cleanup-runs/backup-before-v952-20261201/`。
 

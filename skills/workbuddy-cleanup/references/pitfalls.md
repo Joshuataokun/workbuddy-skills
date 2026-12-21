@@ -104,6 +104,7 @@
 14. **报告里不出现工具内部细节**（脚本路径、临时文件名）。
 15. **禁止对 `.workbuddy` / `E:\WorkBuddy` 整体 `-Recurse` 扫描**：14 万文件 / 5 GB 会卡死任务。单目录顶层项 >5000 按日期子目录分批，每批 ≤2000。
 16. **给 Linux 传路径清单必须写 LF**：Windows Python 默认 `newline='\n'` 会被转成 CRLF，上传后每行末尾带 `\r`，`[ -f "$p" ]` 全部静默跳过、既不报错也不计 failed（12-12 云端 67 项 `deleted=0`）。写清单用 `open(..., newline='')` 并显式 `\n`，或上传后 `tr -d '\r'`；执行结果必须核对 `deleted` 与计划数相等，不能只看 `failed=0`。
+17. **红线取消要连验收一起改（2026-12-21）**：用户取消「已删会话残骸」相关红线后，只改 SKILL.md/spec 不够——`finish.py` 的 V8 是代码硬约束（`projects_ok = pdiff >= 0`），清理后仍会判 FAIL。本次让 V8 接受「有 `清已删会话残骸` 授权批次 manifest 可解释」的减少量，无解释的减少仍 FAIL，保住对活会话正文的保护。**另注意隔离区要按源盘选**：C 盘残骸走 `C:\Users\Administrator\.cleanup-quarantine`，不能移到 E 盘的 `.trash-quarantine`（否则跨盘复制，不是同盘 Move）；目标路径用「源相对 `.workbuddy` 的路径」保持结构，manifest 的 from/to 才能原路恢复。
 
 ---
 

@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""v9.5.3 分阶段续跑 finish.py
+"""v9.5.4 分阶段续跑 finish.py
 
 背景：resume.py 用「一个全局预算」，隔离区释放阶段耗光预算后会把
 retention / spaces 两个阶段一并跳过，导致连续多轮卡在 release。
@@ -17,6 +17,7 @@ v9.5：补齐第一类自动动作 cache 阶段，result.json 由 do_cache 产�
 v9.5.1：修 nearest_days_left 空值导致的 finalize 崩溃。
 v9.5.2：V2 改为只判活空间目录消失，体积波动只记录不误报。
 v9.5.3：V1 区分活动/占用项，不再因正在写入或被占用的文件误报整轮 FAIL。
+v9.5.4：V8 允许「清已删会话残骸」授权批次解释 projects 减少量（用户取消该红线）。
 """
 import os, json, time, sys, shutil, re, datetime, collections, sqlite3
 
@@ -773,12 +774,36 @@ def do_finalize():
     ret_authorized = sum(d.get("deleted_bytes", 0) for k, d in rt_by.items()
                          if k == "sessionRollback")
     own_write = pdiff > 0
-    projects_ok = pdiff >= 0                      # 会话正文只许增不许减
+    # v9.5.4：用户取消「已删会话残骸」相关红线后，projects 的减少若能被
+    # 「清已删会话残骸」口令授权批次解释，则不算越界。授权证据是两个隔离根下
+    # 对应 manifest 里 from 落在 projects 下的 items 体积之和（容 1MB 误差）。
+    # 无解释的减少仍判 FAIL —— 对活会话正文的保护不取消。
+    resid_authorized = 0
+    for qr in (X.QR_C, X.QR_E):
+        if not os.path.isdir(qr):
+            continue
+        for bd in os.listdir(qr):
+            mp = os.path.join(qr, bd, "manifest.json")
+            if not os.path.isfile(mp):
+                continue
+            try:
+                mf = load(mp)
+            except Exception:
+                continue
+            if "清已删会话残骸" not in str(mf.get("reason", "")):
+                continue
+            for x in mf.get("items", []):
+                if os.path.normcase(str(x.get("from", ""))).startswith(
+                        os.path.normcase(os.path.join(WB, "projects")) + os.sep):
+                    resid_authorized += int(x.get("size", 0))
+    projects_ok = (pdiff >= 0 or abs(pdiff) <= resid_authorized + MB)
     sessions_ok = (sdiff >= 0 or abs(sdiff) <= ret_authorized + MB)
     V["V8"] = {"ok": projects_ok and sessions_ok and snap_ok,
                "state": "OK" if (projects_ok and sessions_ok and snap_ok) else "FAIL",
                "projects_before": base["projects_bytes"], "projects_after": pb,
                "projects_diff": pdiff, "own_write": own_write,
+               "residue_authorized_bytes": resid_authorized,
+               "projects_diff_explained": bool(projects_ok),
                "sessions_before": base["sessions_bytes"], "sessions_after": sb,
                "sessions_diff": sdiff, "retention_authorized_bytes": ret_authorized,
                "sessions_diff_explained": bool(sessions_ok),
@@ -872,7 +897,7 @@ def do_finalize():
     # ---- 1) 运行记录 cleanup-runs\<yyyyMMdd-HHmm>.json（不含会话标题与文件名）----
     run_ts = datetime.datetime.fromtimestamp(time.time()).strftime("%Y%m%d-%H%M")
     record = {"ts": S["ts"], "runAt": run_ts, "finishedAt": now,
-              "policyVersion": "v9.5.3", "status": status,
+              "policyVersion": "v9.5.4", "status": status,
               "durationNote": "跨多轮续跑；单阶段独立预算，详见 phase_*.json",
               "cache": {"planned": len(cache_plan), "planned_MB": cache_MB,
                         "remain": remain, "by_rule": res.get("cache", {}).get("by_rule", {})},
@@ -918,7 +943,7 @@ def do_finalize():
     st = load(STATE)
     st["lastRunAt"] = now
     st["lastStatus"] = status
-    st["lastMode"] = "v9.5.3-full"
+    st["lastMode"] = "v9.5.4-full"
     st["lastRCount"] = S["R_count"]
     st["lastAliveCount"] = S["alive_count"]
     st["lastDeadCount"] = S["dead_count"]
@@ -978,7 +1003,7 @@ def do_finalize():
                              "ttlDays": sp.get("ttlDays"),
                              "batch": sp.get("batch"),
                              "dbSync": sp.get("db_sync", {}),
-                             "version": "v9.5.3"}
+                             "version": "v9.5.4"}
     hist = st.get("history", [])
     hist.append({"at": now, "freedMB": cache_MB, "releasedMB": released_MB,
                  "retentionMB": retention_MB, "spaceQuarantineMB": sq_MB,

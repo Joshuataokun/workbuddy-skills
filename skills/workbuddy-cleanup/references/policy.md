@@ -41,7 +41,8 @@
 | `spaceQuarantine.candidateRule.requireDeadSessionsMin` | `1` | v9.4 起：至少 1 条软删会话才证明用户已删。`maxDirMB` 体积上限已移除，带文件空间照样入选。 |
 | `spaceQuarantine.candidateRule.excludeDirNames` | `[".trash-quarantine"]` | 目录名黑名单 |
 | `spaceQuarantine.quarantineRoot` | `E://WorkBuddy//.trash-quarantine` | 已删空间固定移到 E 盘隔离根（同盘） |
-| `neverTouch` | binaries / plugins / workbuddy.db 等 16 项 | 红线清单，一个字节不许动 |
+| `neverTouch` | binaries / plugins / workbuddy.db 等 16 项 | 红线清单，一个字节不许动（**不含 `projects`**；v9.5.4 起软删会话残骸已解禁，见 `deadSessionResidue`） |
+| `deadSessionResidue` | v9.5.4 新增 | 软删会话残骸清理的授权开关与范围；用户 2026-12-21 取消相关红线后启用 |
 
 ## 四、注释字段（**不是开关，代码不许读成开关**）
 
