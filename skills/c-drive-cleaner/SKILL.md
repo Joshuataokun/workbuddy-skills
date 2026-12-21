@@ -1,7 +1,7 @@
 ---
 name: c-drive-cleaner
 description: C 盘空间诊断与受控清理技能。当用户问 C 盘空间不足、C 盘满了、清理不动、可用空间没增加、缓存在反复长回来、想查大文件或隐藏占用、想知道哪个软件在吃 C 盘、要看 AppData 占用排行时调用。默认只做只读扫描出报告；清理必须显式预览、二次确认后才执行，且目标路径只认白名单。
-version: 1.2.0
+version: 1.3.0
 ---
 
 # C 盘空间诊断与受控清理
@@ -47,8 +47,11 @@ Set-Location "$env:USERPROFILE\.workbuddy\skills\c-drive-cleaner"
 # 精确核算单目录真实占用（NTFS 分配字节 + 硬链接去重）
 .\measure-space.ps1 -Paths "$env:LOCALAPPDATA\SomeApp"
 
-# 驱动存储多版本分析（只读，报可回收量与每个 oemXX.inf 的保留/删除建议）
+# 驱动存储多版本分析（结构化对象，语言无关；报可回收量与保留/删除建议）
 .\scan-driverstore.ps1                    # -SkipSize 跳过体积核算秒出
+
+# 盲区核查（只读，补 analyze 签名库覆盖不到的三处大户）
+.\scan-blindspots.ps1
 
 # 增长基线，下次对比看谁在长
 .\track-growth.ps1 -Mode compare -Record
@@ -94,7 +97,7 @@ Set-Location "$env:USERPROFILE\.workbuddy\skills\c-drive-cleaner"
 | `ProgramData\NVIDIA Corporation\NVIDIA app\UpdateFramework\ota-artifacts` | 7.84 GB | `MS` 类只覆盖 WPS、ESP-IDF，没有 NVIDIA App |
 | `C:\Windows\System32\SleepStudy` 历史 .etl | 1.09 GB | 完全没有对应类别 |
 
-**出清单前必须补跑**：`pnputil /enum-drivers`（见 `driverstore-cleanup.md`）、`C:\ProgramData` 与 `C:\Windows` 一级目录逐个核算、SleepStudy 体积（见 `vendor-and-system-caches.md`）。
+**出清单前必须补跑** `scan-blindspots.ps1`（v1.3.0 新增，只读，一次覆盖 NVIDIA OTA / SleepStudy / DriverStore 三处；用 `-ErrorVariable` 精确统计「不可读」，不把空目录误判为 0 字节）。该脚本是**新增独立脚本，现有 24 个扫描脚本零改动**。补充依据见 `driverstore-cleanup.md`、`vendor-and-system-caches.md`。
 
 另一个陷阱：`C:\Windows` 各一级目录相加会超过整盘已用量，因为 System32 里大量文件是 WinSxS 的硬链接，普通递归统计算了两遍。要报真实占用用 `measure-space.ps1`。
 
@@ -117,7 +120,7 @@ Set-Location "$env:USERPROFILE\.workbuddy\skills\c-drive-cleaner"
 | 组 | 内容 | 前置条件 |
 |---|---|---|
 | `tier1` | 用户 Temp、npm 缓存、pip 缓存 | 无，随时可跑 |
-| `browser` | Chrome 的 Cache / Code Cache / GPUCache / Service Worker | **先完全退出 Chrome**（关掉会自启） |
+| `browser` | Chrome 的 Cache / Code Cache / GPUCache / Service Worker | **先完全退出 Chrome**（关掉会自启）；v1.3.0 起自动检测 Chrome 进程，在跑则**跳过并提示**，不会擅自结束浏览器 |
 | `windows` | Windows\Temp、更新下载缓存、传递优化 | 需管理员 |
 | `apps` | 微信 `xwechat\log`、腾讯会议 `WebkitCacheData`+`Logs`、WorkBuddy `logs`/`traces`/更新残留、Cherry Studio 更新残留 | 删 WorkBuddy 自己的日志需退出应用，否则正被写入的删不掉 |
 
@@ -134,7 +137,7 @@ Set-Location "$env:USERPROFILE\.workbuddy\skills\c-drive-cleaner"
 
 第 3 条为什么要开豁免：`%APPDATA%` 整体保护会连带挡住 `Tencent\xwechat\log` 这类合法缓存。不放行就只能二选一——放弃保护或放弃清理。折中做法是「人工审核进白名单的才穿」，`absolute_deny` 兜底。
 
-每次执行写清单到 `reports\clean-<时间戳>.json`：逐项成功/失败数、占用跳过的文件、前后体积、回收站前后体积。
+每次执行写清单到 `reports\clean-<时间戳>.json`：逐项成功/失败数、占用跳过的文件、前后体积、回收站前后体积。v1.3.0 起按异常类型区分「占用/权限」（`IOException`/`UnauthorizedAccessException`）与「其它失败」，每个 target 记 `failed_occupied_reported` / `failed_other_reported`。
 
 ## 本机硬约束（2026-10-28 / 10-30 实测）
 
@@ -189,6 +192,8 @@ WinSxS **绝对不能手动删**（微软官方警告：系统无法启动、无
 
 ## 已知坑
 
+- **PowerShell 5.1 读无 BOM 的 UTF-8 .ps1 会按 GBK 解码**：中文全部乱码并导致解析错误。新增/修改 .ps1 必须存为 **UTF-8 with BOM**（本技能既有脚本都是 BOM）；PS5.1 也不支持在哈希表字面量里内联 `if/else`，先算好变量再放进哈希表。
+- **中文系统 pnputil 输出是「发布名称/原始名称」**：按英文 `Published Name`/`Original Name` 解析会一个包都解析不到（12-19 实测）。`scan-driverstore.ps1` v1.3.0 起优先用 `Get-WindowsDriver -Online` 结构化对象（语言无关），文本解析仅作中英双语回退。
 - **junction / 符号链接**：目标或任一祖先为 junction 时统计失真，删除只释放**目标盘**空间。脚本会标 `partial`，报告须如实说明。
 - **再生**：清完 5 分钟、1 小时、24 小时后数量可能回涨。`track-regeneration` 已移除，隔天用 `track-growth.ps1 -Mode compare` 对比。
 

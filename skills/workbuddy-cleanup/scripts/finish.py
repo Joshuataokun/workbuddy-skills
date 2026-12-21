@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""v9.5.2 分阶段续跑 finish.py
+"""v9.5.3 分阶段续跑 finish.py
 
 背景：resume.py 用「一个全局预算」，隔离区释放阶段耗光预算后会把
 retention / spaces 两个阶段一并跳过，导致连续多轮卡在 release。
@@ -16,6 +16,7 @@ retention / spaces 两个阶段一并跳过，导致连续多轮卡在 release�
 v9.5：补齐第一类自动动作 cache 阶段，result.json 由 do_cache 产出。
 v9.5.1：修 nearest_days_left 空值导致的 finalize 崩溃。
 v9.5.2：V2 改为只判活空间目录消失，体积波动只记录不误报。
+v9.5.3：V1 区分活动/占用项，不再因正在写入或被占用的文件误报整轮 FAIL。
 """
 import os, json, time, sys, shutil, re, datetime, collections, sqlite3
 
@@ -624,10 +625,26 @@ def do_finalize():
     now = int(time.time() * 1000)
     V = {}
 
-    # V1 缓存：按冻结清单全量回读，remain 必须为 0
+    # V1 缓存：按冻结清单全量回读。
+    #   v9.5.3：剩余项若能证明是「活动/占用」，不算失败。实测 main.log 正在写入、
+    #   sandbox mmap3 被进程占用时，旧版 remain>0 会让整轮误报 FAIL。
+    #   活动项来自 skipped_changed（verify_item 判 changed）；占用项来自 failed_items
+    #   里 WinError 32 / 权限类错误。除此之外的剩余项仍判 FAIL。
     cache_plan = load(S["plan_paths"]["cache"])
-    remain = sum(1 for it in cache_plan if os.path.lexists(it["path"]))
-    V["V1"] = {"ok": remain == 0, "planned": len(cache_plan), "remain": remain,
+    remain_items = [it["path"] for it in cache_plan if os.path.lexists(it["path"])]
+    cp = load(pp("cache")) if os.path.exists(pp("cache")) else {}
+    guarded = set(cp.get("skipped_changed") or [])
+    locked_marks = ("WinError 32", "另一个程序正在使用",
+                    "being used by another process", "PermissionError",
+                    "UnauthorizedAccess")
+    for x in cp.get("failed_items", []):
+        if any(k in str(x.get("err", "")) for k in locked_marks):
+            guarded.add(x["path"])
+    unaccounted = [p for p in remain_items if p not in guarded]
+    remain = len(remain_items)   # 运行记录与后续引用沿用此变量
+    V["V1"] = {"ok": not unaccounted, "planned": len(cache_plan),
+               "remain": remain, "guarded": len(guarded),
+               "unaccounted": unaccounted[:5],
                "planned_MB": round(sum(i["size"] for i in cache_plan) / MB, 2)}
 
     # V2 空间目录集合与体积（除 2.7 已移入项）
@@ -855,7 +872,7 @@ def do_finalize():
     # ---- 1) 运行记录 cleanup-runs\<yyyyMMdd-HHmm>.json（不含会话标题与文件名）----
     run_ts = datetime.datetime.fromtimestamp(time.time()).strftime("%Y%m%d-%H%M")
     record = {"ts": S["ts"], "runAt": run_ts, "finishedAt": now,
-              "policyVersion": "v9.5.2", "status": status,
+              "policyVersion": "v9.5.3", "status": status,
               "durationNote": "跨多轮续跑；单阶段独立预算，详见 phase_*.json",
               "cache": {"planned": len(cache_plan), "planned_MB": cache_MB,
                         "remain": remain, "by_rule": res.get("cache", {}).get("by_rule", {})},
@@ -901,7 +918,7 @@ def do_finalize():
     st = load(STATE)
     st["lastRunAt"] = now
     st["lastStatus"] = status
-    st["lastMode"] = "v9.5.2-full"
+    st["lastMode"] = "v9.5.3-full"
     st["lastRCount"] = S["R_count"]
     st["lastAliveCount"] = S["alive_count"]
     st["lastDeadCount"] = S["dead_count"]
@@ -961,7 +978,7 @@ def do_finalize():
                              "ttlDays": sp.get("ttlDays"),
                              "batch": sp.get("batch"),
                              "dbSync": sp.get("db_sync", {}),
-                             "version": "v9.5.2"}
+                             "version": "v9.5.3"}
     hist = st.get("history", [])
     hist.append({"at": now, "freedMB": cache_MB, "releasedMB": released_MB,
                  "retentionMB": retention_MB, "spaceQuarantineMB": sq_MB,
@@ -1007,6 +1024,10 @@ def do_finalize():
                             for k, v in V.items()), flush=True)
     print("  states: " + " ".join("%s=%d" % (k, n) for k, n in V_summary.items()),
           flush=True)
+    v1 = V.get("V1", {})
+    if v1.get("guarded"):
+        print("  V1 活动/占用项（不算越界）: %d 个，下轮再清；无法归类的剩余 %d 个" % (
+            v1["guarded"], len(v1.get("unaccounted", []))), flush=True)
     g = V.get("V2", {})
     if g.get("grown_by_app") or g.get("shrunk_by_app"):
         print("  V2 活空间体积波动（不算越界）: 增长 %d 个 +%d 字节 / 减少 %d 个 -%d 字节" % (

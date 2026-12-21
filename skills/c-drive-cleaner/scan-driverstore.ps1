@@ -34,48 +34,70 @@ Write-Host '  DriverStore 多版本分析（只读）' -ForegroundColor Cyan
 Write-Host '========================================' -ForegroundColor Cyan
 Write-Host ''
 
-if (-not (Test-Path 'C:\Windows\System32\pnputil.exe')) {
-    Write-Host '找不到 pnputil.exe，退出。' -ForegroundColor Red
-    exit 2
-}
-
-$raw = & "$env:SystemRoot\System32\pnputil.exe" /enum-drivers 2>&1 | Out-String
-$raw | Out-File (Join-Path $env:TEMP 'driver-inventory-raw.txt') -Encoding UTF8
-
-$blocks = @($raw -split "(\r?\n){2,}" | Where-Object { $_ -match 'Published Name' -and $_ -match 'oem\d+\.inf' })
-if ($blocks.Count -eq 0) {
-    Write-Host '解析不到驱动包，pnputil 输出格式可能变了，原始输出已存到 TEMP\driver-inventory-raw.txt' -ForegroundColor Red
-    exit 1
-}
-
-# ---------- 2. 解析字段（日期必须转成日期对象） ----------
-
+# ---------- 1-2. 优先结构化对象，避开 pnputil 文本输出的本地化差异 ----------
+# 中文系统 pnputil /enum-drivers 输出是「发布名称/原始名称」而不是
+# "Published Name/Original Name"，按英文标签解析会一个包都解析不到（12-19 实测）。
+# Get-WindowsDriver -Online 返回 DISM 结构化对象，与系统显示语言无关。
 $records = New-Object System.Collections.ArrayList
-foreach ($b in $blocks) {
-    $o = [PSCustomObject]@{ Published = ''; Original = ''; Provider = ''; Class = ''; Date = $null; Version = ''; DateSuspect = $false }
-    foreach ($line in ($b -split "`r?`n")) {
-        if ($line -match 'Published Name:\s*(\S+)') { $o.Published = $Matches[1] }
-        elseif ($line -match 'Original Name:\s*(\S+)') { $o.Original = $Matches[1] }
-        elseif ($line -match 'Provider Name:\s*(.+?)\s*$') { $o.Provider = $Matches[1] }
-        elseif ($line -match 'Class Name:\s*(.+?)\s*$') { $o.Class = $Matches[1] }
-        elseif ($line -match 'Driver Version:\s*(\S+)\s+(.+?)\s*$') {
-            $o.Version = $Matches[2]
-            $d = $Matches[1]
-            # 关键：MM/DD/YYYY 必须解析成日期，按字符串比会把 2024 当成比 2026 新
-            if ($d -match '^(\d{2})/(\d{2})/(\d{4})$') {
-                try {
-                    $tmp = [datetime]::new([int]$Matches[3], [int]$Matches[1], [int]$Matches[2])
-                    if ($tmp.Year -lt 2000) { $o.DateSuspect = $true } else { $o.Date = $tmp }
-                } catch { $o.DateSuspect = $true }
-            } else {
-                $o.DateSuspect = $true
+$source = ''
+try {
+    $drv = @(Get-WindowsDriver -Online -ErrorAction Stop)
+    foreach ($d in $drv) {
+        $origName = ''
+        try { $origName = Split-Path -Leaf $d.OriginalFileName } catch { }
+        $dt = $null
+        try { if ($d.Date) { $dt = [datetime]$d.Date } } catch { }
+        [void]$records.Add([PSCustomObject]@{
+            Published   = [string]$d.Driver
+            Original    = $origName
+            Provider    = [string]$d.ProviderName
+            Class       = [string]$d.ClassName
+            Date        = $dt
+            Version     = [string]$d.Version
+            DateSuspect = ($null -eq $dt)
+        })
+    }
+    if ($records.Count -gt 0) { $source = 'Get-WindowsDriver -Online（结构化，语言无关）' }
+} catch { $records.Clear() }
+
+if ($records.Count -eq 0) {
+    # 回退：pnputil 文本解析，字段名中英双语兼容
+    if (-not (Test-Path 'C:\Windows\System32\pnputil.exe')) {
+        Write-Host 'Get-WindowsDriver 与 pnputil.exe 均不可用，退出。' -ForegroundColor Red
+        exit 2
+    }
+    $raw = & "$env:SystemRoot\System32\pnputil.exe" /enum-drivers 2>&1 | Out-String
+    $raw | Out-File (Join-Path $env:TEMP 'driver-inventory-raw.txt') -Encoding UTF8
+    $blocks = @($raw -split "(?
+){2,}" | Where-Object { $_ -match '(Published Name|发布名称)' -and $_ -match 'oem\d+\.inf' })
+    if ($blocks.Count -eq 0) {
+        Write-Host '解析不到驱动包，pnputil 输出格式可能变了，原始输出已存到 TEMP\driver-inventory-raw.txt' -ForegroundColor Red
+        exit 1
+    }
+    foreach ($b in $blocks) {
+        $o = [PSCustomObject]@{ Published = ''; Original = ''; Provider = ''; Class = ''; Date = $null; Version = ''; DateSuspect = $false }
+        foreach ($line in ($b -split "`r?`n")) {
+            if ($line -match '(Published Name|Microsoft PnP 工具发布名称|发布名称):\s*(\S+)') { $o.Published = $Matches[2] }
+            elseif ($line -match '(Original Name|原始名称):\s*(\S+)') { $o.Original = $Matches[2] }
+            elseif ($line -match '(Provider Name|提供程序名称):\s*(.+?)\s*$') { $o.Provider = $Matches[2] }
+            elseif ($line -match '(Class Name|类名):\s*(.+?)\s*$') { $o.Class = $Matches[2] }
+            elseif ($line -match '(Driver Version|驱动程序版本):\s*(\S+)\s+(.+?)\s*$') {
+                $o.Version = $Matches[3]
+                $d = $Matches[2]
+                if ($d -match '^(\d{2})/(\d{2})/(\d{4})$') {
+                    try {
+                        $tmp = [datetime]::new([int]$Matches[3], [int]$Matches[1], [int]$Matches[2])
+                        if ($tmp.Year -lt 2000) { $o.DateSuspect = $true } else { $o.Date = $tmp }
+                    } catch { $o.DateSuspect = $true }
+                } else { $o.DateSuspect = $true }
             }
         }
+        if ($o.Published) { [void]$records.Add($o) }
     }
-    if ($o.Published) { [void]$records.Add($o) }
+    $source = 'pnputil /enum-drivers（文本回退，中英双语）'
 }
 
-Write-Host ("解析到驱动包: {0} 个" -f $records.Count) -ForegroundColor White
+Write-Host ("解析到驱动包: {0} 个  [来源: {1}]" -f $records.Count, $source) -ForegroundColor White
 
 # ---------- 3. 按 Original Name 分组 ----------
 

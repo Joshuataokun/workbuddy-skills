@@ -320,6 +320,22 @@ if ($blocked.Count -gt 0) {
     }
 }
 
+# Chrome 进程守卫：浏览器在跑时其缓存正被占用，清了会失败且 Chrome 会自启。
+# 只跳过并提示，绝不擅自结束浏览器进程（关掉后自启实测 13 -> 0 -> 19）。
+$chromeProcs = @(Get-Process chrome -ErrorAction SilentlyContinue)
+if ($chromeProcs.Count -gt 0) {
+    $browserTargets = @($plan | Where-Object { $_.Profile -eq 'browser' -and $_.Path -match 'Chrome' })
+    if ($browserTargets.Count -gt 0) {
+        Write-Host ''
+        Write-Host ("  Chrome 正在运行（{0} 个进程），跳过 {1} 个 Chrome 缓存目标；未擅自关闭浏览器。" -f $chromeProcs.Count, $browserTargets.Count) -ForegroundColor Yellow
+        Write-Host '     先完全退出 Chrome 再重跑 -Profile browser。' -ForegroundColor DarkYellow
+        foreach ($t in $browserTargets) {
+            [void]$blocked.Add([PSCustomObject]@{ Name = $t.Name; Path = $t.Path; Reason = 'Chrome 进程运行中' })
+            [void]$plan.Remove($t)
+        }
+    }
+}
+
 if ($plan.Count -eq 0) {
     Write-Host ''
     Write-Host '  没有通过检查的目标，退出。' -ForegroundColor Yellow
@@ -398,9 +414,19 @@ foreach ($p in $plan) {
     $entry['free_delta_mb'] = [math]::Round(($tFree2 - $tFree) / 1MB, 1)
     $manifest.targets += $entry
 
+    # 区分「被占用/权限不足」与「其它失败」：IOException / UnauthorizedAccessException
+    # 属正常占用，关程序后重跑即可；其余失败才需要排查（BleachBit 报告口径）。
+    $occupySamples = 0
+    $otherSamples = 0
+    foreach ($f in $r.FailedItems) {
+        if ($f -match '<(IOException|UnauthorizedAccessException|AccessDeniedException)>') { $occupySamples++ }
+        else { $otherSamples++ }
+    }
+    $entry['failed_occupied_reported'] = $occupySamples
+    $entry['failed_other_reported'] = $otherSamples
     $color = 'Green'
     if ($r.Fail -gt 0 -or $r.TimedOut) { $color = 'Yellow' }
-    Write-Host ("     成功 {0}，失败 {1}，耗时 {2}s，C 盘释放 {3} MB" -f $r.Ok, $r.Fail, $r.Seconds, $entry['free_delta_mb']) -ForegroundColor $color
+    Write-Host ("     成功 {0}，失败 {1}（样本中占用/权限 {2}，其它 {3}），耗时 {4}s，C 盘释放 {5} MB" -f $r.Ok, $r.Fail, $occupySamples, $otherSamples, $r.Seconds, $entry['free_delta_mb']) -ForegroundColor $color
     if ($r.Fail -gt 0) {
         foreach ($f in $r.FailedItems) {
             Write-Host ("       占用/失败: {0}" -f $f) -ForegroundColor DarkYellow

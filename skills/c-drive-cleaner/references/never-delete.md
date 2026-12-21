@@ -16,6 +16,7 @@ C 盘上占用最大的那几个目录，绝大多数不是垃圾。**目录体�
 | `%APPDATA%\Tencent\WeMeet\Global\Data\DynamicResource` | 189 MB | 腾讯会议动态资源 | 虚拟背景/特效缺失 |
 | `%APPDATA%\Tencent\WeMeet\Global\Data\AvatarModel` | 34 MB | 虚拟形象模型 | 虚拟形象功能失效 |
 | `C:\ProgramData\AnyTxt\data` | 2.6 GB | AnyTXT 全文搜索索引 | 可删，但下次搜索要重建索引（耗时） |
+| `E:\.pnpm-store`（或 `pnpm store path` 指向处） | 本机 82 MB | pnpm 内容寻址全局库；项目 `node_modules/.pnpm` 通过**硬链接**指向其中的文件 | **绝对不要删整个 store 目录**，现有项目的硬链接会一并失效、依赖断掉。官方安全入口是 `pnpm store prune`：只删没有任何项目引用的包，官方明确「not harmful and has no side effects on your projects」，下次需要时自动重下。 |
 
 ## 二、系统与可维护性（动了有代价）
 
