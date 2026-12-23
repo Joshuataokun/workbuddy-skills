@@ -702,6 +702,12 @@ def do_finalize():
     v5 = []
     for m in base["memory_spaces"]:
         p = os.path.join(EW, m["dir"], ".workbuddy", "memory", "MEMORY.md")
+        # v10.0.1：本轮 2.7 授权移入隔离区的空间，其 MEMORY.md 随目录一起移走属预期，
+        # 与 V2 的 moved_dirs 豁免对齐，判 SKIPPED 而非 FAIL（12-23 实跑网游单机误报）。
+        if m["dir"] in moved_dirs:
+            v5.append({"space": m["space"], "state": "SKIPPED",
+                       "reason": "本轮 2.7 授权移入隔离区（不适用）"})
+            continue
         baseline_absent = (m.get("chars", 0) == 0 and m.get("mtime_ms", 0) == 0)
         if not os.path.isfile(p):
             v5.append({"space": m["space"],

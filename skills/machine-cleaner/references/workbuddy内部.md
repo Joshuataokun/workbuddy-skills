@@ -17,7 +17,7 @@
 
 ## v10 严格口径相对旧版的变化
 
-- `quarantine.ttlDays = 0`：到期即释放，不再保留 7 天；`releaseRecentWriteGuardHours = 24` 仍保留，要当轮释放用 `WB_CLEAN_FORCE_RELEASE=<yyyyMMdd>`。
+- `quarantine.ttlDays = 0`：到期即释放，不再保留 7 天；`releaseRecentWriteGuardHours = 24` 默认仍保留；`WB_CLEAN_FORCE_RELEASE=<yyyyMMdd>` 重扫会同时豁免到期与该写入守卫（v10.0.1，manifest 与路径断言不豁免），release 阶段已 complete 时需先重扫纳入新批次再续跑。
 - `spaceQuarantine.candidateRule.requireNoDisplayName = false`：曾命名但 0 活会话的空间同样入选。
 - 确定无用的对象只留 manifest（路径/大小/sha256），**不留实体副本**。
 - `quarantine.roots` 扩到 C/D/E/F 四个固定卷，按源文件所在盘选同盘隔离根。
@@ -52,5 +52,7 @@
 并发删除触发 safe-delete 全局锁 → 单线程；一个脚本串跑四类共用预算 → 阶段连坐；删除进回收站 → 三段对账；checkpoint done 不等于完成 → 看回读；Windows 路径大小写 → 全部 normcase 后比较；扫描断言写反 → 改完必须重跑重冻结；空间移走后应用重建空壳 → 不二次移动只报告；safe-delete 删成功也抛错 → 成功只认 Test-Path；`tasklist` 输出按 GBK 解码；PowerShell 5.1 不支持 `&&`。
 
 ## 验收
+
+注意（v10.0.1 实跑）：V5 已豁免本轮 2.7 移走的空间；**重扫后再 finalize 时 V6/V11 会误报**——基线被重扫刷新，授权删除数与「目标路径存在」判定仍取自旧阶段结果。二次验收以首次运行记录和 DB/目录实况为准，该缺陷列入待改。
 
 V1–V11 四态 `OK / SKIPPED / PARTIAL / FAIL`，整轮取最差；V2/V4/V6/V8/V10/V11 是「没碰你东西」的证明，任一 FAIL 整轮 FAIL 并置顶。改完策略或文档必须跑 `python scripts/policy_check.py`。

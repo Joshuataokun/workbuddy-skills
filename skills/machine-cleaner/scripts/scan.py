@@ -601,13 +601,17 @@ def main():
                 # 用户显式授权提前释放：只豁免「到期」，不豁免任何其它保护
                 if not forced and age_ms < q_ttl_ms:
                     reasons.append("未到期 剩 %.1f 天" % e["remaining_days"])
-                if e["recent_write"]: reasons.append("24h 内有写入 延后")
+                # v10.0.1：FORCE_RELEASE 是用户显式要求「立即释放该批次」，
+                # 需同时豁免 24h 写入守卫，否则严格口径下新移入的批次当轮永远释放不了
+                # （12-23 实跑：spaces 移入后 recent_write=true，eligible 恒 false）。
+                # manifest 合法性与路径断言仍然保留，不豁免。
+                if e["recent_write"] and not forced: reasons.append("24h 内有写入 延后")
                 if mj is None: reasons.append("缺合法 manifest 或 items 为空")
                 if reasons:
                     e["eligible"] = False; e["reason"] = "；".join(reasons)
                 else:
                     e["eligible"] = True
-                    e["reason"] = ("用户授权提前释放（仅豁免到期）" if forced
+                    e["reason"] = ("用户授权立即释放（豁免到期与24h写入守卫，manifest/路径断言保留）" if forced
                                    else "五条全满足 → 到期自动释放")
                 batches.append(e)
                 if e["eligible"]:

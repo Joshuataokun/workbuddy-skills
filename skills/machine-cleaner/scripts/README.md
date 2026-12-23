@@ -12,7 +12,7 @@
 | `WB_CLEAN_AUTOMATION_MEMORY` | 空（不写） | 定时任务 memory.md 路径；定时任务已删就别设 |
 | `WBV93_BUDGET` | `480` | 单阶段单轮预算秒数（前台 600s 超时留余量） |
 | `WB_CLEAN_DRYRUN` | `0` | 设为 `1` 时 `cache` 阶段只做路径断言与复核、零删除，不标 complete |
-| `WB_CLEAN_FORCE_RELEASE` | 空 | 用户显式授权提前释放的隔离批次，逗号分隔 `yyyyMMdd`，如 `20261116`。**仅豁免到期判定**，manifest 合法性、路径断言、24h 写入守卫不变；不写进策略文件，用完即止 |
+| `WB_CLEAN_FORCE_RELEASE` | 空 | 用户显式授权立即释放的隔离批次，逗号分隔 `yyyyMMdd`，如 `20261223`。v10.0.1 起**同时豁免到期与 24h 写入守卫**，manifest 合法性、路径断言不变；不写进策略文件，用完即止。需重跑 `scan.py` 纳入计划，且 `release` 阶段 `complete=True` 会短路，续跑前须重置该阶段状态 |
 
 续跑 2026-11-16 的半截现场要指向旧工作目录：`export WB_CLEAN_WORKDIR="C:/Users/Administrator/AppData/Local/Temp/wbv93"`（Windows 用 `set` 或 PowerShell `$env:`）。
 

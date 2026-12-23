@@ -4,7 +4,7 @@ display_name: 本机全盘清理与 WorkBuddy 回收
 display_name_en: Machine-wide Disk & WorkBuddy Cleanup
 description: 本机全盘与 WorkBuddy 空间的诊断及受控清理技能。当用户说 C 盘满了、D 盘满了、E 盘满了、磁盘空间不足、清理不动、查大文件或隐藏占用、哪个软件占空间、清缓存、清垃圾、工作空间体检、查占用地图、清已删空间、清已删会话残骸、隔离区到期、到期回滚、保留回滚、改期限、取消保留时使用。覆盖本机全部固定本地卷 C/D/E/F，含 WorkBuddy 内部回收。默认只读出清单，白名单缓存与中间产物自动清，已删除或已归档的空间与任务按无用处理不再保留 7 天隔离，其余对象一句口令整批清。绝不碰系统核心、活会话正文、活空间与用户文档。
 description_en: Diagnose and clean every fixed local volume (C/D/E/F) plus WorkBuddy's own workspace data. Use when the user reports a full disk, asks what eats space, wants caches or intermediate files removed, or asks for workspace health checks, deleted-space cleanup, quarantine release or retention changes. Read-only by default; whitelisted caches are cleaned automatically, deleted or archived spaces are treated as useless with no 7-day grace, everything else waits for one explicit command.
-version: 1.0.0
+version: 1.0.1
 author: Joshuataokun
 tags: 磁盘清理,全盘,C盘,D盘,缓存,中间产物,工作空间体检,隔离区,回滚,清已删空间,WorkBuddy
 ---
@@ -43,7 +43,7 @@ tags: 磁盘清理,全盘,C盘,D盘,缓存,中间产物,工作空间体检,隔�
 
 「确定无用」只认四类客观判据：`sessions.deleted_at` 非空且该 cwd 0 活会话；在用户归档清单内；签名库命中且可重建；构建/临时/更新残留。**仅凭「看着像没用、很久没写」一律只进 L2**，不许模型自主判定后删除。
 
-**已删即无用**：`quarantine.ttlDays = 0`，带合法 manifest 的批次到期即释放，不再保留 7 天；24h 写入守卫仍保留，要当轮释放用 `WB_CLEAN_FORCE_RELEASE=<yyyyMMdd>`。确定无用的对象**只留 manifest（路径/大小/sha256），不留实体副本**——留副本等于不释放空间。
+**已删即无用**：`quarantine.ttlDays = 0`，带合法 manifest 的批次到期即释放，不再保留 7 天；24h 写入守卫默认仍保留；要当轮释放用 `WB_CLEAN_FORCE_RELEASE=<yyyyMMdd>` 重扫，它会同时豁免到期与 24h 写入守卫（manifest 与路径断言不豁免）。确定无用的对象**只留 manifest（路径/大小/sha256），不留实体副本**——留副本等于不释放空间。
 
 **曾命名空间也算已删**：`spaceQuarantine.candidateRule.requireNoDisplayName = false`。显示名不再一票否决，但会写进候选（`displayName`），执行前一次性报给用户。实测「网游单机／学习咸鱼」36 个会话全软删，旧规则被名字挡住，现按已删空间处理。
 
@@ -108,6 +108,12 @@ python policy_check.py    # 改策略或文档后必跑
 - 改了扫描断言必须重跑 `scan.py` 重新冻结计划，不续跑 `cleanup-runs/` 里的旧计划。
 - 分阶段独立预算、单线程逐文件删、完成只看全量回读，不看 checkpoint。
 - `_common.ps1` 里上游遗留的 `Remove-SafeFile` / `Remove-Directory`（含 robocopy /MIR）已删除：只读扫描脚本不得持有可写函数。
+
+### 1.0.1 实跑修正（2026-12-23）
+
+- V5 验收此前把「本轮授权移走的已删空间」的 MEMORY.md 消失判 FAIL，现已与 V2 一样按 `moved_dirs` 豁免，判 SKIPPED。
+- `WB_CLEAN_FORCE_RELEASE` 此前只豁免到期，新批次因 24h 写入守卫永远当轮释放不了，现已同时豁免该守卫；`release` 阶段 `complete=True` 会短路跳过，对新批次续跑需重扫纳入计划（后续优化见工作日志，待加 `release-now` 子命令）。
+- **重扫后再 finalize 的口径缺陷（待改）**：重扫会刷新基线，而 V6/V11 仍用旧阶段的授权删除数与「目标路径必须存在」判定，会把已正确完成的清理误报为 FAIL。二次验收前先看 `cleanup-runs/` 首次记录与 DB/目录实况，别只信最后一次 FAIL。
 
 ## 八、references（按需各读一份，不必全读）
 
