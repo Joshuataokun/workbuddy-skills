@@ -1,7 +1,7 @@
 # 我的 WorkBuddy 技能仓库
 
 **仓库地址**：https://github.com/Joshuataokun/workbuddy-skills
-**内容**：8 个技能（均为本地自建或本地改版，清单见 `manifest.json`）+ 恢复脚本 + 交接说明 + 换机清单
+**内容**：6 个技能（均为本地自建或本地改版，清单见 `manifest.json`）+ 恢复脚本 + 交接说明 + 换机清单
 **更新方式**：`bash sync.sh "本次改了什么"`
 
 ---
@@ -43,14 +43,14 @@ PRUNE=0 bash sync.sh "保留孤儿目录"        # 不删仓库里本机已没�
 
 | 类型 | 换机表现 |
 |---|---|
-| 本仓库 8 个技能（c-drive-cleaner / chinese-punctuation-fixer / de-ai-flavor / my-project-card / pdf-mineru / prompt-rewrite-guard / tuniu-cli / workbuddy-cleanup） | **都不会自己回来**（manifest 里 `source=local`），必须用本仓库恢复 |
+| 本仓库 6 个技能（chinese-punctuation-fixer / machine-cleaner / my-project-card / pdf-mineru / prompt-rewrite-guard / tuniu-cli） | **都不会自己回来**（manifest 里 `source=local`），必须用本仓库恢复 |
 | 其它市场技能（若日后装了） | 可能凭市场 ID 自动回来，未实测；仓库不兜底 |
 
 ## 目录
 
 | 路径 | 说明 |
 |---|---|
-| `skills/` | 8 个技能的真实文件 |
+| `skills/` | 6 个技能的真实文件 |
 | `manifest.json` | 技能数 / 文件数 / 字节数 / `SKILL.md` 指纹 |
 | `AGENT-RESTORE.md` | 给新机器上的助手看的执行说明 |
 | `restore.sh` | bash 恢复（macOS / Linux / Git Bash） |
@@ -66,5 +66,5 @@ PRUNE=0 bash sync.sh "保留孤儿目录"        # 不删仓库里本机已没�
 
 | 技能 | 依赖 |
 |---|---|
-| html-shot | Node.js（`restore.sh` 会自动 `npm install`） |
+| machine-cleaner | PS 5.1 + Python 3（标准库）；2026-12-23 由 c-drive-cleaner 与 workbuddy-cleanup 合并，覆盖本机全部固定卷 |
 | chinese-punctuation-fixer | Python 3（标准库即可） |

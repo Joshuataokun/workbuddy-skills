@@ -1,0 +1,20 @@
+{
+  "_schema": "machine-cleaner volumes v1",
+  "_note": "全盘化唯一口径：include 为空表示所有 DriveType=3 的本地固定盘；exclude 可摘除某卷。可移动盘与网络映射盘不进入自动清理。",
+  "_verified": "2026-12-23 本机实测固定卷 C/D/E/F（C 200G 剩106G、D 285G 剩151.7G、E 185G 剩63.6G、F 283.6G 剩154.8G）",
+  "include": [],
+  "exclude": [],
+  "quarantineRoots": {
+    "C": "%USERPROFILE%\\.cleanup-quarantine",
+    "D": "D:\\.cleanup-quarantine",
+    "E": "E:\\WorkBuddy\\.trash-quarantine",
+    "F": "F:\\.cleanup-quarantine"
+  },
+  "denySuffixes": [
+    "\\$Recycle.Bin",
+    "\\System Volume Information",
+    "\\.cleanup-quarantine",
+    "\\.trash-quarantine"
+  ],
+  "_denySuffixNote": "这些后缀在任何卷都拒绝：回收站可能混误删须人工确认，卷影存储属系统，隔离区只能走到期释放流程。"
+}

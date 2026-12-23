@@ -1,15 +1,8 @@
 {
-  "synced_at": "2026-12-22 09:23:16",
-  "skills_count": 8,
-  "total_bytes": 1358930,
+  "synced_at": "2026-12-23 12:03:37",
+  "skills_count": 6,
+  "total_bytes": 1272321,
   "skills": [
-    {
-      "dir": "c-drive-cleaner",
-      "source": "local",
-      "files": 61,
-      "bytes": 500361,
-      "sha256_of_manifest": "fb2fc63e75eeac8f"
-    },
     {
       "dir": "chinese-punctuation-fixer",
       "source": "local",
@@ -18,11 +11,11 @@
       "sha256_of_manifest": "d468ac1293dba414"
     },
     {
-      "dir": "de-ai-flavor",
+      "dir": "machine-cleaner",
       "source": "local",
-      "files": 6,
-      "bytes": 83522,
-      "sha256_of_manifest": "afb1971f1ced1281"
+      "files": 76,
+      "bytes": 710963,
+      "sha256_of_manifest": "0c78a916b9c52739"
     },
     {
       "dir": "my-project-card",
@@ -51,13 +44,6 @@
       "files": 11,
       "bytes": 48497,
       "sha256_of_manifest": "68db2af6c071f5cc"
-    },
-    {
-      "dir": "workbuddy-cleanup",
-      "source": "local",
-      "files": 11,
-      "bytes": 213689,
-      "sha256_of_manifest": "f07fdf2d1b36b438"
     }
   ]
 }
