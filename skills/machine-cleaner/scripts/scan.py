@@ -10,6 +10,22 @@ DB = os.path.join(WB, "workbuddy.db")
 EW = os.environ.get("WB_CLEAN_EW", r"E:\WorkBuddy")
 TMP = os.environ.get("WB_CLEAN_WORKDIR", os.path.join(HERE, "..", ".work"))
 TMP = os.path.abspath(TMP)
+
+
+def _assert_workdir_safe(tmp):
+    """v1.0.2：清理工作目录不得落在被清理范围内。
+    12-25 实测把 WB_CLEAN_WORKDIR 放到 Temp，被整机 tier1 清理连带删掉，
+    dry-run 与后续阶段全部因目录不存在失败。启动即拒绝，避免静默中断。"""
+    nt = os.path.normcase(os.path.normpath(tmp))
+    roots = [os.path.join(os.environ.get("LOCALAPPDATA", r"C:\Users\Administrator\AppData\Local"), "Temp"),
+             r"C:\Windows\Temp"]
+    for b in roots:
+        nb = os.path.normcase(os.path.normpath(b))
+        if nt == nb or nt.startswith(nb + os.sep):
+            raise SystemExit("WB_CLEAN_WORKDIR 不得位于被清理的临时目录内: %s\n请改用技能默认 .work 目录。" % tmp)
+
+
+_assert_workdir_safe(TMP)
 os.makedirs(TMP, exist_ok=True)
 RUNS = os.path.join(WB, "cleanup-runs")
 POL = os.path.join(WB, "cleanup-policy.json")

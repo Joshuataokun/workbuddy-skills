@@ -19,6 +19,7 @@ param(
     [switch]$Quarantine,
     [string]$QuarantineRoot = '',   # 空 = 自动选目标所在卷的隔离根，保证同盘 Move
     [switch]$EmptyTrash,
+    [string[]]$EmptyTrashVolumes = @(),   # 显式点名才清这些卷；默认只清本次目标卷
     [switch]$Json,
     [int]$MaxSecondsPerTarget = 600
 )
@@ -483,8 +484,24 @@ if ($EmptyTrash) {
     Write-Host '  清空回收站...' -ForegroundColor Yellow
     $rbBefore = Get-RecycleBinBytes
     Write-Host ("     清空前回收站: {0}" -f (Format-Size $rbBefore)) -ForegroundColor DarkGray
+    # v1.0.2：回收站清空范围收敛。旧版默认清空全部固定卷（C/D/E/F），
+    # 实测把 D 盘 D:\TTT 的工作文档一并清空、不可恢复（12-25）。
+    # 现在：显式 -EmptyTrashVolumes 才清点名卷；否则只清本次 plan 涉及的目标卷
+    # （通常为 C:），其它卷只报体积。未涉及的卷绝不清空。
+    $planVolumes = @()
+    foreach ($p in $plan) {
+        if ($p.Path -match '^([A-Za-z]):') { $planVolumes += $matches[1].ToUpper() }
+    }
+    $planVolumes = @($planVolumes | Sort-Object -Unique)
+    if ($planVolumes.Count -eq 0) { $planVolumes = @('C') }
+    if ($EmptyTrashVolumes.Count -gt 0) {
+        $letters = @($EmptyTrashVolumes | ForEach-Object { $_.TrimEnd(':').ToUpper() } | Sort-Object -Unique)
+        Write-Host ("     按显式点名清空卷: {0}" -f ($letters -join ', ')) -ForegroundColor Yellow
+    } else {
+        $letters = $planVolumes
+        Write-Host ("     仅清空本次目标卷: {0}（其它卷只报体积；要清其它卷用 -EmptyTrashVolumes D,F）" -f ($letters -join ', ')) -ForegroundColor DarkGray
+    }
     try {
-        $letters = @((Get-CleanerVolumes) | ForEach-Object { $_.Letter })
         Clear-RecycleBin -DriveLetter $letters -Force -ErrorAction Stop
         Write-Host '     Clear-RecycleBin 返回成功' -ForegroundColor DarkGray
     } catch {

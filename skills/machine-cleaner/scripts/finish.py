@@ -25,6 +25,20 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 WB = os.environ.get("WB_CLEAN_HOME", r"C:\Users\Administrator\.workbuddy")
 EW = os.environ.get("WB_CLEAN_EW", r"E:\WorkBuddy")
 TMP = os.path.abspath(os.environ.get("WB_CLEAN_WORKDIR", os.path.join(HERE, "..", ".work")))
+
+
+def _assert_workdir_safe(tmp):
+    """v1.0.2：清理工作目录不得落在被清理范围内（同 scan.py）。"""
+    nt = os.path.normcase(os.path.normpath(tmp))
+    roots = [os.path.join(os.environ.get("LOCALAPPDATA", r"C:\Users\Administrator\AppData\Local"), "Temp"),
+             r"C:\Windows\Temp"]
+    for b in roots:
+        nb = os.path.normcase(os.path.normpath(b))
+        if nt == nb or nt.startswith(nb + os.sep):
+            raise SystemExit("WB_CLEAN_WORKDIR 不得位于被清理的临时目录内: %s\n请改用技能默认 .work 目录。" % tmp)
+
+
+_assert_workdir_safe(TMP)
 RUNS = os.path.join(WB, "cleanup-runs")
 NAMES = os.path.join(WB, "workspace-display-names.json")
 DB = os.path.join(WB, "workbuddy.db")
@@ -69,6 +83,24 @@ def get(name):
 
 def put(name, d):
     dump(pp(name), d)
+
+
+def current_phase(name):
+    """v1.0.2：阶段完成状态必须与当前冻结计划 ts 一致才允许短路。
+    旧版只看 complete，.work 里上一轮(甚至几天前)的 phase 文件会让四阶段
+    全部 complete (skip)，当日缓存其实一个没清（12-25 实测 logs 仍有 65.98MB）。
+    现在：complete 但 scan_ts 与当前 scan.json 的 ts 不一致 → 视为陈旧并重置。"""
+    ph = get(name)
+    if ph.get("complete") and ph.get("scan_ts") != S.get("ts"):
+        print("%s: 上一轮完成状态(ts=%s)与当前计划(ts=%s)不符，已重置重跑" % (
+            name.upper(), ph.get("scan_ts"), S.get("ts")), flush=True)
+        return {"phase": name, "complete": False, "rounds": [],
+                "deleted_total": 0, "deleted_bytes_total": 0,
+                "not_found_total": 0, "changed_total": 0, "refused_total": 0,
+                "failed_total": 0, "failed_items": [], "skipped_changed": [],
+                "refused_items": [], "final": None, "scan_ts": S.get("ts")}
+    ph["scan_ts"] = S.get("ts")
+    return ph
 
 
 def disk():
@@ -187,7 +219,7 @@ def do_cache():
     产出 phase_cache.json 与 result.json（供 finalize 读取 by_rule / disk_before）。
     WB_CLEAN_DRYRUN=1 时只复核不删（首轮零删除），不标 complete。"""
     plan = load(S["plan_paths"]["cache"])
-    ph = get("cache")
+    ph = current_phase("cache")
     if ph["complete"]:
         print("CACHE complete (skip)", flush=True)
         return
@@ -244,7 +276,7 @@ def do_cache():
 # ===================== 2.5 隔离区到期释放 =====================
 def do_release():
     plan = load(S["plan_paths"]["release"])
-    ph = get("release")
+    ph = current_phase("release")
     if ph["complete"]:
         print("RELEASE complete (skip)", flush=True)
         return
@@ -321,7 +353,7 @@ def do_retention():
         print("RETENTION disabled by policy", flush=True)
         return
     plan = load(S["plan_paths"]["retention"])
-    ph = get("retention")
+    ph = current_phase("retention")
     if ph["complete"]:
         print("RETENTION complete (skip)", flush=True)
         return
@@ -471,7 +503,7 @@ def db_sync_delete(paths):
 def do_spaces():
     POL = load(os.path.join(WB, "cleanup-policy.json"))
     sq = POL.get("spaceQuarantine", {})
-    ph = get("spaces")
+    ph = current_phase("spaces")
     if ph["complete"]:
         print("SPACES complete (skip)", flush=True)
         return
@@ -1073,14 +1105,25 @@ def do_finalize():
     print("  LOCK removed=%s" % (not os.path.exists(LOCK)), flush=True)
 
 
+def do_release_now():
+    """v1.0.2：强制释放当前冻结计划内的到期批次，不受 complete 短路影响。
+    用途：本轮 spaces/L1 刚移入的新批次要当轮释放时，先重跑 scan.py 纳入计划，
+    再执行本子命令（它会清掉 release 阶段的完成标记并立即重跑）。"""
+    ph = get("release")
+    ph["complete"] = False
+    put("release", ph)
+    do_release()
+
+
 def main():
     global S
     S = load(os.path.join(TMP, "scan.json"))
     phase = sys.argv[1] if len(sys.argv) > 1 else ""
     fn = {"cache": do_cache, "release": do_release, "retention": do_retention,
-          "spaces": do_spaces, "finalize": do_finalize}.get(phase)
+          "spaces": do_spaces, "finalize": do_finalize,
+          "release-now": do_release_now}.get(phase)
     if not fn:
-        print("USAGE: python finish.py cache|release|retention|spaces|finalize")
+        print("USAGE: python finish.py cache|release|release-now|retention|spaces|finalize")
         sys.exit(2)
     fn()
 

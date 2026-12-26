@@ -4,7 +4,7 @@ display_name: 本机全盘清理与 WorkBuddy 回收
 display_name_en: Machine-wide Disk & WorkBuddy Cleanup
 description: 本机全盘与 WorkBuddy 空间的诊断及受控清理技能。当用户说 C 盘满了、D 盘满了、E 盘满了、磁盘空间不足、清理不动、查大文件或隐藏占用、哪个软件占空间、清缓存、清垃圾、工作空间体检、查占用地图、清已删空间、清已删会话残骸、隔离区到期、到期回滚、保留回滚、改期限、取消保留时使用。覆盖本机全部固定本地卷 C/D/E/F，含 WorkBuddy 内部回收。默认只读出清单，白名单缓存与中间产物自动清，已删除或已归档的空间与任务按无用处理不再保留 7 天隔离，其余对象一句口令整批清。绝不碰系统核心、活会话正文、活空间与用户文档。
 description_en: Diagnose and clean every fixed local volume (C/D/E/F) plus WorkBuddy's own workspace data. Use when the user reports a full disk, asks what eats space, wants caches or intermediate files removed, or asks for workspace health checks, deleted-space cleanup, quarantine release or retention changes. Read-only by default; whitelisted caches are cleaned automatically, deleted or archived spaces are treated as useless with no 7-day grace, everything else waits for one explicit command.
-version: 1.0.1
+version: 1.0.2
 author: Joshuataokun
 tags: 磁盘清理,全盘,C盘,D盘,缓存,中间产物,工作空间体检,隔离区,回滚,清已删空间,WorkBuddy
 ---
@@ -77,6 +77,8 @@ Set-Location "$env:USERPROFILE\.workbuddy\skills\machine-cleaner"
 # 整机清理：先预览，拿到明确同意后才加 -ReallyDelete
 .\clean.ps1 -Profile tier1,apps
 .\clean.ps1 -Profile tier1,apps -ReallyDelete -EmptyTrash
+# 只清本次目标卷的回收站；要清其它卷须显式点名（v1.0.2）
+.\clean.ps1 -Profile tier1,apps -ReallyDelete -EmptyTrash -EmptyTrashVolumes D,F
 # 隔离而非删除：隔离根自动选目标所在卷
 .\clean.ps1 -Profile browser -ReallyDelete -Quarantine
 ```
@@ -89,6 +91,7 @@ python status.py          # 只读对账
 WB_CLEAN_DRYRUN=1 python finish.py cache
 python finish.py cache    # 白名单缓存
 python finish.py release  # 到期隔离批次（ttlDays=0）
+python finish.py release-now  # 强制重跑到期释放（新批次先重跑 scan.py）
 python finish.py retention
 python finish.py spaces   # 已删空间（含曾命名，先报 displayName）
 python finish.py finalize # V1–V11 四态验收
@@ -108,6 +111,14 @@ python policy_check.py    # 改策略或文档后必跑
 - 改了扫描断言必须重跑 `scan.py` 重新冻结计划，不续跑 `cleanup-runs/` 里的旧计划。
 - 分阶段独立预算、单线程逐文件删、完成只看全量回读，不看 checkpoint。
 - `_common.ps1` 里上游遗留的 `Remove-SafeFile` / `Remove-Directory`（含 robocopy /MIR）已删除：只读扫描脚本不得持有可写函数。
+
+### 1.0.2 实跑修正（2026-12-26）
+
+- **A1 回收站清空范围收敛（最高优先，已造成过不可逆后果）**：`clean.ps1 -EmptyTrash` 旧版默认 `Clear-RecycleBin -DriveLetter <全部固定卷>`，12-25 把 D 盘 `D:\TTT` 的工作文档一并清空、只剩 `$I` 元数据。现改为**只清本次 plan 涉及的目标卷**（通常 C:），其它卷只报体积；要清其它卷必须显式 `-EmptyTrashVolumes D,F`。
+- **A2 阶段完成状态绑定冻结计划 ts**：phase 文件新增 `scan_ts`，短路条件从 `ph["complete"]` 改为 `complete 且 scan_ts==当前ts`，不一致则**重置重跑**而非 `complete (skip)`。12-25 实测旧 phase（12-23 complete=True）让四阶段全短路、当日 logs 仍有 65.98MB，finalize 还误报 V1/V6/V11 FAIL。
+- **A3 工作目录安全校验**：`scan.py`/`finish.py` 启动即检查 `WB_CLEAN_WORKDIR`，落在 Temp / Windows Temp 内直接拒绝并提示改用 `.work`。12-25 实测工作目录放 Temp 被 tier1 连带清掉。
+- **B1 回收站「只报体积」与「清空」分离**：L1 清单里回收站只列体积与原始路径，清空走 A1 的显式卷点名。
+- **B3 新增 `release-now` 子命令**：强制重跑到期释放，不受 complete 短路影响；新批次先重跑 `scan.py` 纳入计划再用。
 
 ### 1.0.1 实跑修正（2026-12-23）
 

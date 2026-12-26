@@ -1,7 +1,7 @@
 {
-  "synced_at": "2026-12-23 15:04:20",
+  "synced_at": "2026-12-26 10:10:09",
   "skills_count": 6,
-  "total_bytes": 1274688,
+  "total_bytes": 1280964,
   "skills": [
     {
       "dir": "chinese-punctuation-fixer",
@@ -14,8 +14,8 @@
       "dir": "machine-cleaner",
       "source": "local",
       "files": 76,
-      "bytes": 713330,
-      "sha256_of_manifest": "474555e51bb8c09f"
+      "bytes": 719606,
+      "sha256_of_manifest": "718c689c938b76c3"
     },
     {
       "dir": "my-project-card",
