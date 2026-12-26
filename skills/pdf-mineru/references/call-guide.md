@@ -63,6 +63,19 @@ $env:MINERU_LONG_PAGE_PAGINATION='off'
 - 回归（合同清单 3 页）：正文 8136 字、10 表格块、3 金额均命中第 2 页、`未命中 0/3`、退出码 0，ZIP 1531646 字节与 4.4.0 基线**逐字节一致**。首次解析 43.6 秒属冷启动，复跑推理 20.0 秒（比 4.4.0 的 24.2 秒更快），性能无退化。
 - **新坑**：裸跑 `mineru-kit models verify --tier standard` 不带 `MINERU_HOME` 会读默认 `~/.mineru` 并误报「缺少关键路径」；所有命令先设 `$env:MINERU_HOME='E:\AI\mineru'`。
 
+### 4.5.3 升级记录（2026-12-26，本机已升，minor 升级）
+
+从 4.4.6 原地升级到 **4.5.3**（跨 4.5.0~4.5.3）：`uv pip install --upgrade 'mineru==4.5.3'`（tuna 源）。**风险高于前两次**——模型换代 + Windows 后端切换 + 依赖减包。
+- **模型改名换代**：`MinerU-4_models_onnx` → **`MinerU-4.5_models_onnx`**（PP-DocLayoutV4 + Plus-M Lite + LynxTSR 表格模型），**小模型必须重下**；GGUF VLM 仓库名不变沿用。新模型 **0.40GB**（比旧 819MB 小一半）。
+- **Windows 后端切换**：`onnxruntime-directml` → **`onnxruntime-windowsml`**；`onnx_device` 沿用 auto/cpu/gpu。`auto` 时检测到独立 GPU 会**自动写回 `gpu`**（`confirm_gpu_session` + `only_if_onnx_auto`），所以升级后 config 里 auto 变 gpu 是预期行为，不是被乱改。
+- 依赖 **118→100 包**；`docvortex` 0.8.9→**0.9.3**、`llama-cpp` 0.2.3→**0.2.4**、`vl-utils`→2.1.2。仍**无 torch**。
+- 新能力：**倾斜/透视校正、折页识别、宽幅小字**；切图默认 **`.webp`**；Middle JSON 新增 `extensions.mineru_source_transforms`（自画框用，CLI 不涉及）。
+- 分页开关 `MINERU_LONG_PAGE_PAGINATION`/`MAX_HEIGHT` 未变；Python `>=3.11,<3.15` 不变；`parse.py`/`parser/base.py` 逐字相同 → 调用命令与核对脚本不用改。
+- 4.5 起 **WebUI 拆成独立包** `mineru-webui`（需 `mineru[webui]`）；`mineru[full]` 只扩推理。本机只用 CLI，均不装。
+- 官方基准：37 页 Basic 强制 OCR，Windows 加速 **2.70~2.84 倍**。
+- 回归（合同清单 3 页）：3 金额均命中第 2 页、`未命中 0/3`、退出码 0；**表格结构完整**（编号/项目/单位/数量/单价/合价/备注行列正确，备注如"217根无粘接/岩坡"均在）。正文 8237 字（4.4.6 为 8136）；**表格块 10→7**（新模型把整表合为一块、不再拆子表）、**图片 2→6**（切图改 .webp 后每表每图单独切）。判据是「金额页码一致 + 表格结构完整」，不是逐字节相同。首次推理 27 秒（含新模型加载）。
+- 磁盘治理：旧模型 `MinerU-4_models_onnx`（818MB）升级后官方会保留；按用户口径**已删除**，释放 818MB，E 盘空闲 63.4→64.2GB。新模型 + GGUF 校验仍两个 ok。
+
 ## 五个坑（都踩过或上游已证）
 
 1. **代理**：本机 `HTTP_PROXY=127.0.0.1:10808`，但 `NO_PROXY` 默认不含 modelscope/tuna → 查索引报 `No matching distribution found`。把 `modelscope.cn`、`pypi.tuna.tsinghua.edu.cn` 加进 `NO_PROXY`（装包同理）。
