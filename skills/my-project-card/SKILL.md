@@ -223,7 +223,7 @@ python $CARD audit --slug poker-game
 用户口径：交付只给路径、由他自行打开，不要自动在软件右侧打开任何文档。违反场景＝调用 `present_files` 等会自动弹右侧面板的工具。
 
 - **主本** `references/no-auto-panel.md`：为什么必须软件层、两层官方机制、配置模板、验证步骤、换机登记。
-- **推荐权限规则**：`~/.workbuddy/settings.json` 的 `permissions.deny` 加 `present_files`（deny 永远优先、官方建议硬边界用它）。本机 2026-12-26 已写入，改前备份在 `~/.workbuddy/backups/`。
+- **推荐权限规则**：`~/.workbuddy/settings.json` 的 `permissions.deny` 加 `present_files`（deny 永远优先、官方建议硬边界用它）。本机 2026-12-26 已写入并**实测生效**（用户重启后确认面板不再弹出），改前备份在 `~/.workbuddy/backups/`。
 - **备选 PreToolUse 钩子**：`matcher ^present_files$` + `permissionDecision=deny`，桌面版 hooks 已确认支持；权限规则不生效时退这条。
 - **改 settings.json 前必须备份并征得用户确认**；改完须完全退出并重开 WorkBuddy（不热加载）。
 - **换机**：该配置不随账号走，换机后须重写；登记在仓库《换机清单.md》与资料库《换机总入口》。

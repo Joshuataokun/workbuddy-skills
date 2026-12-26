@@ -32,13 +32,14 @@
 ```
 
 - 本机 2026-12-26 已写入；改前备份 `~/.workbuddy/backups/settings-before-deny-panel-20261226-110110.json`。
+- **已实测生效**：用户 2026-12-26 重启 WorkBuddy 后确认右侧面板不再自动弹出，无需退 PreToolUse 钩子。
 - 若 `permissions` 已存在，只往 `deny` 数组追加；`deny` 跨作用域合并，任一 deny 即拒。
 - 其它会自动弹面板的工具（预览/展示类）同样加进 `deny`。
 - **改完须完全退出并重开 WorkBuddy**：外部改 settings.json 不热加载。
 
 ## 备选：PreToolUse 钩子（权限规则不生效时）
 
-桌面版是否支持 `permissions` 字段在写入前未实测；若不生效，退此钩子（桌面版 hooks 已确认可用）。
+桌面版 `permissions` 字段已于 2026-12-26 实测生效（用户重启后确认）。此钩子仅作备用：若日后某版本 deny 失效，再启用（桌面版 hooks 已确认可用）。
 
 ```json
 {

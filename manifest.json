@@ -1,7 +1,7 @@
 {
-  "synced_at": "2026-12-26 11:04:59",
+  "synced_at": "2026-12-26 11:26:14",
   "skills_count": 6,
-  "total_bytes": 1288120,
+  "total_bytes": 1288379,
   "skills": [
     {
       "dir": "chinese-punctuation-fixer",
@@ -21,8 +21,8 @@
       "dir": "my-project-card",
       "source": "local",
       "files": 25,
-      "bytes": 225757,
-      "sha256_of_manifest": "b678c478b5130641"
+      "bytes": 226016,
+      "sha256_of_manifest": "a6a74272d3faa129"
     },
     {
       "dir": "pdf-mineru",
